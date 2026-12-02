@@ -11,7 +11,9 @@
 --   gastos_mensuales   gastos que se pagan cada mes (hoja Costos mensuales)
 --   activos            inversión inicial del local (base de la depreciación)
 --
--- Octubre de 2026 se copia tal cual del Excel. Desde noviembre, las ventas, anulaciones, compras y
+-- Octubre de 2026 sale del Excel, con tres correcciones acordadas: capital social = total necesario para arrancar
+-- ($27,685.78, el inventario inicial se compra al contado), aguinaldo de 15 días y depreciación de las adecuaciones del local.
+-- Desde noviembre, las ventas, anulaciones, compras y
 -- ajustes de inventario de la tienda generan su partida con contab_sincronizar() (sistema perpetuo).
 -- =====================================================================
 
@@ -98,11 +100,11 @@ create table if not exists supuestos (
 );
 insert into supuestos (clave, valor, etiqueta, nota, orden) values
   ('iva', 0.13, 'Tasa de IVA', 'Ley de IVA de El Salvador.', 10),
-  ('depreciacion', 0.25, 'Tasa de depreciación anual', 'Línea recta: activo × tasa ÷ 12 cada mes. Aplica a mobiliario, equipo de cómputo/POS y equipo de seguridad.', 20),
+  ('depreciacion', 0.25, 'Tasa de depreciación anual', 'Línea recta: activo × tasa ÷ 12 cada mes. Aplica a mobiliario, adecuaciones del local, equipo de cómputo/POS y equipo de seguridad.', 20),
   ('isr', 0.25, 'Impuesto sobre la renta', 'Art. 41 LISR: 25 % si los ingresos gravados no superan $150,000 al año (30 % si los superan).', 30),
   ('reserva_legal', 0.07, 'Reserva legal', 'Art. 123 Código de Comercio: 7 % de la utilidad después de impuesto.', 40),
   ('reserva_tope', 0.20, 'Tope de la reserva legal', 'Hasta la quinta parte (20 %) del capital social.', 50),
-  ('aguinaldo_dias', 10, 'Días de aguinaldo al año', 'Valor usado en el Excel del proyecto.', 60),
+  ('aguinaldo_dias', 15, 'Días de aguinaldo al año', 'Código de Trabajo, Art. 198: 15 días de salario de 1 a 3 años de servicio.', 60),
   ('vacacion_dias', 15, 'Días de vacación al año', 'Código de Trabajo.', 70),
   ('vacacion_recargo', 0.30, 'Recargo de vacación', 'Código de Trabajo: 30 % sobre el salario de los días de vacación.', 80),
   ('isss_laboral', 0.03, 'ISSS laboral', 'Descuento al empleado, sobre salario hasta el tope.', 90),
@@ -112,6 +114,9 @@ insert into supuestos (clave, valor, etiqueta, nota, orden) values
   ('isss_tope', 1000, 'Tope salarial ISSS', 'Salario máximo sobre el que se calcula el ISSS.', 130),
   ('imprevistos', 0.05, 'Imprevistos (presupuesto)', 'Porcentaje sobre los gastos del mes; solo se muestra en Costos mensuales, no se contabiliza.', 140)
 on conflict (clave) do nothing;
+-- Correcciones acordadas: aguinaldo de 15 días y depreciación de las adecuaciones del local.
+update supuestos set valor = 15, nota = 'Código de Trabajo, Art. 198: 15 días de salario de 1 a 3 años de servicio.' where clave = 'aguinaldo_dias' and valor = 10;
+update supuestos set nota = 'Línea recta: activo × tasa ÷ 12 cada mes. Aplica a mobiliario, adecuaciones del local, equipo de cómputo/POS y equipo de seguridad.' where clave = 'depreciacion';
 
 create table if not exists empleados (
   id       bigint generated always as identity primary key,
@@ -166,10 +171,20 @@ on conflict (periodo) do nothing;
 
 do $seed$
 begin
-  if exists (select 1 from partidas where periodo = '2026-10') then return; end if;
+  -- Ya está la versión corregida de octubre: no se toca.
+  if exists (select 1 from partidas where periodo = '2026-10' and concepto like 'Compra de inventario inicial de mercadería al contado%') then return; end if;
+  -- Versión anterior (capital de $5,178.40, aguinaldo de 10 días, adecuaciones sin depreciar): se reemplaza octubre
+  -- y se reabren los meses cerrados después, porque sus saldos iniciales cambian.
+  if exists (select 1 from partidas where periodo = '2026-10') then
+    delete from partidas where periodo = '2026-10';
+    delete from partidas where origen = 'cierre' and periodo > '2026-10';
+    update periodos set estado = 'abierto', cerrado_en = null,
+           nota = 'Se reabrió porque se corrigió octubre (capital, aguinaldo y depreciación). Vuelve a cerrar el mes.'
+     where periodo > '2026-10' and estado = 'cerrado';
+  end if;
   insert into partidas (orden_importado, numero, periodo, fecha, tipo, concepto, origen) values
-    (1, '1', '2026-10', date '2026-10-01', 'operacion', 'Asiento de apertura: aporte inicial de los socios (efectivo y bienes) para poner en marcha el local', 'excel'),
-    (2, '2', '2026-10', date '2026-10-01', 'operacion', 'Compra de inventario inicial de mercadería al crédito (IVA 13 %)', 'excel'),
+    (1, '1', '2026-10', date '2026-10-01', 'operacion', 'Asiento de apertura: aporte de capital para poner en marcha la empresa (bienes del local, inventario inicial y capital de trabajo de 2 meses)', 'excel'),
+    (2, '2', '2026-10', date '2026-10-01', 'operacion', 'Compra de inventario inicial de mercadería al contado (IVA 13 %)', 'excel'),
     (3, '3', '2026-10', date '2026-10-31', 'operacion', 'Ventas de octubre al contado (precio sin IVA más IVA débito fiscal 13 %)', 'excel'),
     (4, '4', '2026-10', date '2026-10-31', 'operacion', 'Pago de planilla de octubre, con retenciones de ISSS, AFP y renta', 'excel'),
     (5, '5', '2026-10', date '2026-10-31', 'operacion', 'Provisión de la cuota patronal de ISSS (7.5 %) y AFP (8.75 %) de octubre', 'excel'),
@@ -179,8 +194,8 @@ begin
     (9, '9', '2026-10', date '2026-10-31', 'operacion', 'Pago de honorarios del contador, tasas municipales y publicidad en redes (sin IVA)', 'excel'),
     (10, '10', '2026-10', date '2026-10-31', 'operacion', 'Pago de combustible, entregas a domicilio, sistema DTE y mantenimiento menor', 'excel'),
     (11, 'A-1', '2026-10', date '2026-10-31', 'ajuste', 'Registro del costo de ventas de octubre (mercadería disponible menos inventario final)', 'excel'),
-    (12, 'A-2', '2026-10', date '2026-10-31', 'ajuste', 'Depreciación de activo fijo de octubre (25 % anual ÷ 12, línea recta)', 'excel'),
-    (13, 'A-3', '2026-10', date '2026-10-31', 'ajuste', 'Provisión mensual de aguinaldo (10 días de salario al año ÷ 12)', 'excel'),
+    (12, 'A-2', '2026-10', date '2026-10-31', 'ajuste', 'Depreciación de activo fijo de octubre (25 % anual ÷ 12, línea recta), incluidas las adecuaciones del local', 'excel'),
+    (13, 'A-3', '2026-10', date '2026-10-31', 'ajuste', 'Provisión mensual de aguinaldo (15 días de salario al año ÷ 12)', 'excel'),
     (14, 'A-4', '2026-10', date '2026-10-31', 'ajuste', 'Provisión mensual del recargo de vacaciones (15 días × 30 % al año ÷ 12)', 'excel'),
     (15, 'A-5', '2026-10', date '2026-10-31', 'ajuste', 'Liquidación del IVA del mes: débito fiscal contra crédito fiscal', 'excel'),
     (16, 'C-1', '2026-10', date '2026-10-31', 'cierre', 'Cierre de la cuenta de ingresos contra Pérdidas y Ganancias', 'excel'),
@@ -193,17 +208,18 @@ begin
   insert into partida_lineas (partida_id, orden, cuenta, subcuenta, debe, haber)
   select p.id, v.orden, v.cuenta, v.subcuenta, v.debe, v.haber from (values
     (1, 1, '1101', '110102 Caja chica', 200.00, 0),
-    (1, 2, '1108', '', 380.03, 0),
-    (1, 3, '1201', '120105 Mobiliario y equipo de oficina', 1237.99, 0),
-    (1, 4, '1201', '120109 Adiciones y mejoras (adecuaciones del local)', 896.01, 0),
-    (1, 5, '1201', '120110 Equipo de cómputo y punto de venta', 747.43, 0),
-    (1, 6, '1201', '120111 Equipo de seguridad', 366.94, 0),
-    (1, 7, '1210', '121006 Gastos de constitución y permisos', 800.00, 0),
-    (1, 8, '1212', '', 550.00, 0),
-    (1, 9, '3102', '', 0, 5178.40),
+    (1, 2, '1101', '110103 Bancos', 22507.38, 0),
+    (1, 3, '1108', '', 380.03, 0),
+    (1, 4, '1201', '120105 Mobiliario y equipo de oficina', 1237.99, 0),
+    (1, 5, '1201', '120109 Adiciones y mejoras (adecuaciones del local)', 896.01, 0),
+    (1, 6, '1201', '120110 Equipo de cómputo y punto de venta', 747.43, 0),
+    (1, 7, '1201', '120111 Equipo de seguridad', 366.94, 0),
+    (1, 8, '1210', '121006 Gastos de constitución y permisos', 800.00, 0),
+    (1, 9, '1212', '', 550.00, 0),
+    (1, 10, '3102', '', 0, 27685.78),
     (2, 1, '1104', '', 8500.18, 0),
     (2, 2, '1108', '', 1105.02, 0),
-    (2, 3, '2101', '', 0, 9605.20),
+    (2, 3, '1101', '110103 Bancos', 0, 9605.20),
     (3, 1, '1101', '110101 Caja general', 12806.86, 0),
     (3, 2, '5102', '510201 Al contado', 0, 11333.50),
     (3, 3, '2108', '210801 Débito fiscal sobre ventas – IVA', 0, 1473.36),
@@ -243,13 +259,14 @@ begin
     (10, 6, '1101', '', 0, 197.75),
     (11, 1, '4105', '410501 Costo de lo vendido', 8500.18, 0),
     (11, 2, '1104', '', 0, 8500.18),
-    (12, 1, '4103', '', 49.00, 0),
+    (12, 1, '4103', '', 67.67, 0),
     (12, 2, '1202', '120204 Dep. acumulada de mobiliario y equipo de oficina', 0, 25.79),
-    (12, 3, '1202', '120210 Dep. acumulada de equipo de cómputo y punto de venta', 0, 15.57),
-    (12, 4, '1202', '120211 Dep. acumulada de equipo de seguridad', 0, 7.64),
-    (13, 1, '4102', '410204 Aguinaldos', 90.28, 0),
-    (13, 2, '4103', '410304 Aguinaldos', 22.22, 0),
-    (13, 3, '2103', '21030503 Aguinaldos por pagar', 0, 112.50),
+    (12, 3, '1202', '120209 Dep. acumulada de adiciones y mejoras', 0, 18.67),
+    (12, 4, '1202', '120210 Dep. acumulada de equipo de cómputo y punto de venta', 0, 15.57),
+    (12, 5, '1202', '120211 Dep. acumulada de equipo de seguridad', 0, 7.64),
+    (13, 1, '4102', '410204 Aguinaldos', 135.42, 0),
+    (13, 2, '4103', '410304 Aguinaldos', 33.33, 0),
+    (13, 3, '2103', '21030503 Aguinaldos por pagar', 0, 168.75),
     (14, 1, '4102', '410203 Vacaciones', 40.63, 0),
     (14, 2, '4103', '410303 Vacaciones', 10.00, 0),
     (14, 3, '2103', '21030502 Vacaciones por pagar', 0, 50.63),
@@ -258,18 +275,18 @@ begin
     (15, 3, '2104', '210405 IVA por pagar', 0, 0.00),
     (16, 1, '5102', '', 11333.50, 0),
     (16, 2, '6101', '', 0, 11333.50),
-    (17, 1, '6101', '', 14575.46, 0),
+    (17, 1, '6101', '', 14650.38, 0),
     (17, 2, '4105', '', 0, 8500.18),
-    (17, 3, '4102', '', 0, 4674.06),
-    (17, 4, '4103', '', 0, 1401.22),
+    (17, 3, '4102', '', 0, 4719.20),
+    (17, 4, '4103', '', 0, 1431.00),
     (18, 1, '6101', '', 0.00, 0),
     (18, 2, '2106', '', 0, 0.00),
     (19, 1, '6101', '', 0.00, 0),
     (19, 2, '3108', '', 0, 0.00),
     (20, 1, '6101', '', 0.00, 0),
     (20, 2, '3104', '', 0, 0.00),
-    (21, 1, '3106', '', 3241.96, 0),
-    (21, 2, '6101', '', 0, 3241.96)
+    (21, 1, '3106', '', 3316.88, 0),
+    (21, 2, '6101', '', 0, 3316.88)
   ) as v(oi, orden, cuenta, subcuenta, debe, haber) join partidas p on p.periodo = '2026-10' and p.orden_importado = v.oi;
 end;
 $seed$;

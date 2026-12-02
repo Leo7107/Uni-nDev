@@ -353,10 +353,10 @@ document.addEventListener('udadmin', function () {
     }).join('');
     return titulo('Activo fijo e inversión inicial', 'Todo lo que se pagó una sola vez para poner el local · base de la depreciación') +
       '<section class="bloque"><h3>Depreciación (línea recta, ' + pct(S.depreciacion) + ' anual ÷ 12) ' + alCierre() + '</h3><div class="tabla-caja"><table><thead><tr><th>Grupo</th><th class="r">Costo sin IVA</th><th class="r">Cuota mensual</th><th class="r">Depreciación acumulada</th><th class="r">Valor en libros</th><th class="r">Meses que faltan</th></tr></thead><tbody>' + dep + '</tbody></table></div>' +
-      '<p class="nota">Las adecuaciones del local, los gastos de constitución, el depósito del alquiler y la caja chica no se deprecian (igual que en el Excel).</p></section>' +
+      '<p class="nota">Los gastos de constitución y permisos, el depósito del alquiler y la caja chica no se deprecian.</p></section>' +
       '<div class="tabla-caja" style="margin-top:16px"><table><thead><tr><th>Concepto</th><th class="r">Cantidad</th><th class="r">Precio de mercado</th><th>IVA</th><th class="r">Subtotal sin IVA</th><th class="r">IVA crédito fiscal</th><th class="r">Total</th></tr></thead><tbody>' + filas +
       '</tbody><tfoot><tr><td colspan="4">Total inversión inicial</td><td class="r">' + m(tot.sub) + '</td><td class="r">' + m(tot.iva) + '</td><td class="r">' + m(tot.total) + '</td></tr></tfoot></table></div>' +
-      '<p class="nota">El total con IVA es el aporte de los socios de la partida n.º 1 de octubre (capital social).</p>';
+      '<p class="nota">La inversión inicial forma parte del capital social de la partida n.º 1 de octubre, junto con el inventario inicial y el capital de trabajo ($27,685.78 en total).</p>';
   }
 
   /* ---------- inventario por categoría ---------- */

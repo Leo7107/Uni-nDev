@@ -87,7 +87,13 @@ const ACCIONES = {
       const c = cats[p.categoria] || (cats[p.categoria] = { categoria: p.categoria, articulos: 0, unidades: 0, costo: 0, valor_venta: 0 });
       c.articulos++; c.unidades += Number(p.existencia); c.costo = r2(c.costo + Number(p.existencia) * Number(p.costo_unitario)); c.valor_venta = r2(c.valor_venta + Number(p.existencia) * Number(p.precio_sin_iva));
     });
-    const categorias = Object.values(cats).map(c => Object.assign(c, { iva: r2(c.costo * iva) }));
+    // IVA por categoría repartido para que la suma sea igual al IVA del costo total (método del mayor residuo).
+    const categorias = Object.values(cats);
+    const ivaTot = Math.round(r2(categorias.reduce((a, c) => a + c.costo, 0)) * iva * 100);
+    const base = categorias.map(c => { const x = c.costo * iva * 100; return { c, piso: Math.floor(x + 1e-9), resto: x - Math.floor(x + 1e-9) }; });
+    let falta = ivaTot - base.reduce((a, b) => a + b.piso, 0);
+    base.slice().sort((a, b) => b.resto - a.resto).forEach(b => { if (falta > 0) { b.piso++; falta--; } });
+    base.forEach(b => { b.c.iva = b.piso / 100; });
     return {
       periodo: per, periodos: ctx.lista.map(p => { const x = ctx.periodos.find(y => y.periodo === p); return { periodo: p, nombre: C.nombreMes(p), estado: x ? x.estado : 'abierto', bloqueado: x ? x.bloqueado : false }; }),
       info, nombre: C.nombreMes(per), cuentas: ctx.cuentas, supuestos: ctx.sup,
