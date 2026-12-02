@@ -114,6 +114,9 @@
   });
   function cifra(t, v, s) { return '<div class="cifra"><small>' + t + '</small><b>' + v + '</b><span>' + esc(s) + '</span></div>'; }
   function pad(n) { return String(n).padStart(6, '0'); }
+  var ENVIOS = { recibido: 'Recibido', preparando: 'Preparando', enviado: 'En camino', listo: 'Listo para recoger', entregado: 'Entregado' };
+  function pasosEnvio(f) { return f.entrega === 'domicilio' ? ['recibido', 'preparando', 'enviado', 'entregado'] : ['recibido', 'preparando', 'listo', 'entregado']; }
+  function envioEtq(f) { if (f.estado === 'anulada' || !f.envio) return '<span style="color:var(--muted)">—</span>'; return '<span class="envio e-' + f.envio + '">' + ENVIOS[f.envio] + '</span>'; }
   function estado(e) { return e === 'anulada' ? '<span class="estado mal">Anulada</span>' : '<span class="estado ok">Emitida</span>'; }
 
   /* ---------- inventario ---------- */
@@ -210,9 +213,9 @@
       var em = fs.filter(function (f) { return f.estado === 'emitida'; });
       var s = function (k) { return em.reduce(function (a, f) { return a + Number(f[k]); }, 0); };
       c.innerHTML = '<div class="cab"><div><h1>Ventas</h1><p>Facturas de consumidor final emitidas por la tienda.</p></div><div class="herr"><label for="v-mes">Mes</label><input id="v-mes" type="month" value="' + mes + '"></div></div>' +
-        (fs.length ? '<div class="tabla-caja"><table><thead><tr><th>N.º</th><th>Fecha</th><th>Cliente</th><th>Pago</th><th class="r">Ventas netas</th><th class="r">IVA</th><th class="r">Total</th><th class="r">Costo</th><th>Correo</th><th>Estado</th></tr></thead><tbody>' +
-          fs.map(function (f) { return '<tr class="clic" data-factura="' + f.id + '"><td class="num">' + pad(f.correlativo) + '</td><td>' + fecha(f.fecha, true) + '</td><td>' + esc(f.cliente_nombre) + '<small>' + esc(f.cliente_correo) + '</small></td><td>' + (PAGOS[f.pago] || f.pago) + '</td><td class="r">' + money(f.ventas_netas) + '</td><td class="r">' + money(f.iva_debito) + '</td><td class="r">' + money(f.ventas_gravadas) + '</td><td class="r">' + money(f.costo_ventas) + '</td><td>' + (f.correo_enviado ? 'Enviado' : '<span style="color:var(--muted)">No</span>') + '</td><td>' + estado(f.estado) + '</td></tr>'; }).join('') +
-          '</tbody><tfoot><tr><td colspan="4">Total emitidas (' + em.length + ')</td><td class="r">' + money(s('ventas_netas')) + '</td><td class="r">' + money(s('iva_debito')) + '</td><td class="r">' + money(s('ventas_gravadas')) + '</td><td class="r">' + money(s('costo_ventas')) + '</td><td colspan="2"></td></tr></tfoot></table></div><p class="nota">Las facturas anuladas no suman en los totales. Toca una factura para ver el detalle.</p>'
+        (fs.length ? '<div class="tabla-caja"><table><thead><tr><th>N.º</th><th>Fecha</th><th>Cliente</th><th>Pago</th><th class="r">Ventas netas</th><th class="r">IVA</th><th class="r">Total</th><th class="r">Costo</th><th>Correo</th><th>Estado</th><th>Pedido</th></tr></thead><tbody>' +
+          fs.map(function (f) { return '<tr class="clic" data-factura="' + f.id + '"><td class="num">' + pad(f.correlativo) + '</td><td>' + fecha(f.fecha, true) + '</td><td>' + esc(f.cliente_nombre) + '<small>' + esc(f.cliente_correo) + '</small></td><td>' + (PAGOS[f.pago] || f.pago) + '</td><td class="r">' + money(f.ventas_netas) + '</td><td class="r">' + money(f.iva_debito) + '</td><td class="r">' + money(f.ventas_gravadas) + '</td><td class="r">' + money(f.costo_ventas) + '</td><td>' + (f.correo_enviado ? 'Enviado' : '<span style="color:var(--muted)">No</span>') + '</td><td>' + estado(f.estado) + '</td><td>' + envioEtq(f) + '</td></tr>'; }).join('') +
+          '</tbody><tfoot><tr><td colspan="4">Total emitidas (' + em.length + ')</td><td class="r">' + money(s('ventas_netas')) + '</td><td class="r">' + money(s('iva_debito')) + '</td><td class="r">' + money(s('ventas_gravadas')) + '</td><td class="r">' + money(s('costo_ventas')) + '</td><td colspan="3"></td></tr></tfoot></table></div><p class="nota">Las facturas anuladas no suman en los totales. Toca una factura para ver el detalle.</p>'
           : '<div class="bloque"><p class="vacio">No hay facturas en ' + nombreMes(mes) + '.</p></div>');
       $('#v-mes').addEventListener('change', function () { if (this.value) vVentas(c, this.value); });
     }, fallo(c));
@@ -231,6 +234,29 @@
         var pie = document.createElement('div'); pie.className = 'reenvio';
         pie.innerHTML = '<div><b>Correo del cliente</b><span>' + esc(f.cliente_correo) + ' · ' + (f.correo_enviado ? 'factura enviada' : 'todavía no se ha enviado') + '</span></div><button class="btn sec" type="button" id="reenviar">Reenviar factura por correo</button>';
         var tabla = dlg.querySelector('.tabla-caja'); tabla.parentNode.insertBefore(pie, tabla.nextSibling);
+        if (f.envio) {
+          var env = document.createElement('div'); env.className = 'envio-caja';
+          var pintarEnv = function () {
+            var hist = {}; (f.envio_historial || []).forEach(function (h) { hist[h.estado] = h.fecha; });
+            env.innerHTML = '<div><b>Estado del pedido</b><span>' + (f.entrega === 'domicilio' ? 'Entrega a domicilio' : 'Recoger en tienda') + ' · el cliente lo ve en «Mis pedidos»</span></div>' +
+              '<div class="pasos-envio" role="group" aria-label="Estado del pedido">' + pasosEnvio(f).map(function (e) {
+                return '<button type="button" data-envio="' + e + '" aria-pressed="' + (f.envio === e) + '">' + ENVIOS[e] + (hist[e] ? '<small>' + fecha(hist[e], true) + '</small>' : '') + '</button>';
+              }).join('') + '</div><p class="err" hidden></p>';
+          };
+          pintarEnv(); pie.parentNode.insertBefore(env, pie);
+          env.addEventListener('click', function (e) {
+            var b = e.target.closest('[data-envio]'); if (!b || b.getAttribute('aria-pressed') === 'true') return;
+            [].forEach.call(env.querySelectorAll('button'), function (x) { x.disabled = true; });
+            api('envio', null, { id: f.id, estado: b.dataset.envio }).then(function (d) {
+              f.envio = d.envio; f.envio_historial = d.envio_historial; pintarEnv();
+              aviso('Pedido ' + pad(f.correlativo) + ': ' + ENVIOS[d.envio].toLowerCase());
+              var tr = document.querySelector('tr[data-factura="' + f.id + '"]'); if (tr) tr.lastElementChild.innerHTML = envioEtq(f);
+            }, function (err) {
+              if (err.message === 'sesion') return;
+              pintarEnv(); var er = env.querySelector('.err'); er.textContent = err.message; er.hidden = false;
+            });
+          });
+        }
         $('#reenviar').addEventListener('click', function () {
           var b = this; b.disabled = true; b.textContent = 'Enviando…';
           api('reenviar', null, { id: f.id }).then(function (d) {

@@ -35,13 +35,14 @@ La documentación completa del proyecto se escribirá al final, cuando estén te
   - tarjetas destacadas primeras en cada fila, en color vivo con degradado y con fotos que se turnan;
   - títulos de sección en un azul más profundo;
   - buscador de productos (lupa del encabezado o tecla `/`): busca por nombre, marca, categoría, código o característica, sin importar tildes.
+- **Estado del pedido:** en el panel (Ventas → factura) se marca recibido, preparando, en camino o listo para recoger, y entregado; el cliente lo ve como una línea de avance en "Mis pedidos".
 - **Páginas legales y pie de página:** `/terminos` y `/privacidad` (se generan desde `paginas/`), y un pie con enlaces de ayuda, contacto, horario y datos fiscales.
 
 ### Pendiente
 
 1. Revisar con el licenciado la contabilidad del panel y el Excel corregido.
 2. Crear una promoción de prueba en el panel y comprobar que aparece en el sitio real: en el banner, con el precio tachado y en la factura.
-3. Estado del pedido (preparando, enviado, entregado) en el panel y en "Mis pedidos".
+3. Correr `supabase/08-estado-pedido.sql` en Supabase (estado del pedido).
 4. Documentación completa de este README.
 
 ## Excel del proyecto
@@ -65,6 +66,7 @@ Se corren en orden en el **SQL Editor** de Supabase, con el traductor del navega
 6. `supabase/05-promociones.sql`
 7. `supabase/06-contabilidad.sql`
 8. `supabase/07-cuentas.sql`
+9. `supabase/08-estado-pedido.sql`
 
 ## Referencias de diseño (inspo)
 

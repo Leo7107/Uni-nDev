@@ -36,7 +36,7 @@ async function verificarAdmin(req) {
 }
 
 /* Bitácora: nombre legible y un resumen corto de lo que se hizo (sin fotos ni datos pesados). */
-const NOMBRES = { compra: 'Compra de mercadería', ajuste: 'Ajuste de inventario', anular: 'Anulación de factura', producto_guardar: 'Producto guardado', subir: 'Foto de producto subida',
+const NOMBRES = { compra: 'Compra de mercadería', ajuste: 'Ajuste de inventario', anular: 'Anulación de factura', envio: 'Estado del pedido', producto_guardar: 'Producto guardado', subir: 'Foto de producto subida',
   promocion_guardar: 'Promoción guardada', correo_prueba: 'Correo de prueba', reenviar: 'Factura reenviada', c_partida: 'Partida registrada', c_borrar: 'Partida borrada',
   c_planilla_registrar: 'Planilla registrada', c_gastos_registrar: 'Gastos del mes registrados', c_cerrar: 'Cierre de mes', c_reabrir: 'Mes reabierto', c_supuestos: 'Supuestos modificados',
   c_empleado: 'Empleado guardado', c_gasto: 'Gasto mensual modificado', c_cuenta: 'Cuenta contable agregada', c_excel: 'Excel contable descargado' };
@@ -47,6 +47,7 @@ function resumen(a, b, q) {
     case 'ajuste': return b.cod + ' · ' + (b.cantidad > 0 ? '+' : '') + b.cantidad + ' u. · ' + (b.motivo || '');
     case 'anular': return 'Factura id ' + b.id + ' · ' + (b.motivo || '');
     case 'reenviar': return 'Factura id ' + b.id;
+    case 'envio': return 'Factura id ' + b.id + ' → ' + b.estado;
     case 'producto_guardar': return (b.cod || 'nuevo') + ' · ' + (b.nombre || '') + (b.precio ? ' · ' + m(b.precio) : '');
     case 'subir': return b.cod || '';
     case 'promocion_guardar': return (b.nombre || '') + ' · ' + (b.tipo === 'monto' ? m(b.valor) : (b.valor + ' %')) + (b.activa === false ? ' · terminada' : '');
@@ -93,7 +94,9 @@ const ACCIONES = {
     const mes = /^\d{4}-\d{2}$/.test(q.mes || '') ? q.mes : null;
     let filtro = '';
     if (mes) { const [y, m] = mes.split('-').map(Number); const fin = m === 12 ? `${y + 1}-01` : `${y}-${String(m + 1).padStart(2, '0')}`; filtro = `&fecha=gte.${mes}-01T00:00:00-06:00&fecha=lt.${fin}-01T00:00:00-06:00`; }
-    return db.leer('/facturas?select=id,correlativo,control,fecha,cliente_nombre,cliente_correo,pago,entrega,ventas_gravadas,ventas_netas,iva_debito,costo_ventas,correo_enviado,estado&order=correlativo.desc&limit=500' + filtro);
+    const ruta = c => '/facturas?select=id,correlativo,control,fecha,cliente_nombre,cliente_correo,pago,entrega,ventas_gravadas,ventas_netas,iva_debito,costo_ventas,correo_enviado,estado' + c + '&order=correlativo.desc&limit=500' + filtro;
+    /* Si todavía no se corrió supabase/08-estado-pedido.sql, la columna envio no existe. */
+    return db.leer(ruta(',envio')).catch(e => { if (/envio/.test(e.message)) return db.leer(ruta('')); throw e; });
   },
   async factura(q) {
     const id = parseInt(q.id, 10); if (!(id > 0)) throw new Error('Factura inválida.');
@@ -105,6 +108,13 @@ const ACCIONES = {
   async anular(q, b) {
     const id = parseInt(b.id, 10); if (!(id > 0)) throw new Error('Factura inválida.');
     return db.rpc('anular_factura', { p_id: id, p_motivo: String(b.motivo || '').slice(0, 160) });
+  },
+  async envio(q, b) {
+    const id = parseInt(b.id, 10); if (!(id > 0)) throw new Error('Factura inválida.');
+    return db.rpc('pedido_estado', { p_id: id, p_estado: String(b.estado || '') }).catch(e => {
+      if (/pedido_estado|envio/.test(e.message) && /function|column|schema/i.test(e.message)) throw new Error('Falta correr supabase/08-estado-pedido.sql en Supabase.');
+      throw e;
+    });
   },
   /* ---------- productos ---------- */
   async productos() { return db.leer('/productos?select=*&order=orden.asc,cod.asc'); },
@@ -179,7 +189,7 @@ const ACCIONES = {
     return db.leer(`/libro_ventas_cf?select=*&dia=gte.${mes}-01&dia=lt.${fin}&order=dia.asc`);
   }
 };
-const ESCRITURA = new Set(['compra', 'ajuste', 'anular', 'producto_guardar', 'subir', 'promocion_guardar', 'correo_prueba', 'reenviar']);
+const ESCRITURA = new Set(['compra', 'ajuste', 'anular', 'envio', 'producto_guardar', 'subir', 'promocion_guardar', 'correo_prueba', 'reenviar']);
 
 /* Valida y limpia la ficha de un producto que llega del panel. Lanza Error con un mensaje claro. */
 const CATEGORIAS = UD.CATS.map(c => c[0]);

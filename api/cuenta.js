@@ -200,11 +200,13 @@ const ACCIONES = {
   /* ---------- mis pedidos ---------- */
   async pedidos(req) {
     const s = await necesitaSesion(req);
-    const campos = 'id,correlativo,control,fecha,pago,entrega,ventas_gravadas,estado,correo_enviado';
-    const [a, c] = await Promise.all([
+    const traer = campos => Promise.all([
       db.leer('/facturas?select=' + campos + '&usuario_id=eq.' + s.user.id),
       db.leer('/facturas?select=' + campos + '&cliente_correo=ilike.' + encodeURIComponent(s.perfil.correo))
     ]);
+    const base = 'id,correlativo,control,fecha,pago,entrega,ventas_gravadas,estado,correo_enviado';
+    /* Sin supabase/08-estado-pedido.sql no existen las columnas de envío. */
+    const [a, c] = await traer(base + ',envio,envio_historial').catch(e => { if (/envio/.test(e.message)) return traer(base); throw e; });
     const vistos = new Set(), lista = [];
     a.concat(c).forEach(f => { if (!vistos.has(f.id)) { vistos.add(f.id); lista.push(f); } });
     lista.sort((x, y) => String(y.fecha).localeCompare(String(x.fecha)));

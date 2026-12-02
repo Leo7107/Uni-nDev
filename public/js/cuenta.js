@@ -254,7 +254,13 @@
       v.innerHTML = '<div class="wrap cuenta-vacia"><h1>Mi cuenta</h1><p>Inicia sesión para ver tus datos, tus direcciones guardadas, tus pedidos y tu lista de deseos.</p><div class="acciones-c"><button class="btn" type="button" data-acceso="entrar">Iniciar sesión</button><button class="btn sec" type="button" data-acceso="registro">Crear cuenta</button></div></div>';
       return;
     }
-    if (!yo) { v.innerHTML = '<div class="wrap cuenta"><p class="cargando-c">Cargando tu cuenta…</p></div>'; (cargando || cargarYo()).then(function () { if (yo) pintar(); else pintar(); }); return; }
+    if (!yo) { v.innerHTML = '<div class="wrap cuenta"><p class="cargando-c">Cargando tu cuenta…</p></div>'; (cargando || cargarYo()).then(function () {
+      if (yo || !ses) { pintar(); return; }
+      /* No se pudo cargar (servidor o base de datos con problemas): se ofrece reintentar, sin repetir en bucle. */
+      cargando = null;
+      v.innerHTML = '<div class="wrap cuenta-vacia"><h1>Mi cuenta</h1><p>No pudimos cargar tu cuenta en este momento. Revisa tu conexión e inténtalo de nuevo en unos segundos.</p><div class="acciones-c"><button class="btn" type="button" id="c-reintentar">Reintentar</button></div></div>';
+      $('#c-reintentar').addEventListener('click', pintar);
+    }); return; }
     var admin = yo.rol === 'admin';
     v.innerHTML = '<div class="wrap cuenta"><div class="cuenta-cab"><div><h1>Hola, ' + esc((yo.nombre || 'cliente').split(' ')[0]) + '.</h1><p>' + esc(yo.correo) + '</p></div><button class="btn sec" type="button" id="c-salir">Cerrar sesión</button></div>' +
       (admin ? '<div class="aviso-admin"><div><b>Tu cuenta es de administrador.</b><span>Desde aquí entras al panel: productos, inventario, ventas y contabilidad.</span></div><a class="btn" href="/admin">Abrir panel de administración</a></div>' : '') +
@@ -313,6 +319,17 @@
     });
   }
   var PAGOS = { efectivo: 'Efectivo', transferencia: 'Transferencia', 'tarjeta-prueba': 'Tarjeta', paypal: 'PayPal' };
+  var ENVIOS = { recibido: 'Recibido', preparando: 'Preparando', enviado: 'En camino', listo: 'Listo para recoger', entregado: 'Entregado' };
+  var AYUDA_ENVIO = { recibido: 'Recibimos tu pedido y tu pago.', preparando: 'Estamos preparando tus productos.', enviado: 'Tu pedido va en camino; te llamamos antes de llegar.', listo: 'Ya puedes recogerlo en la tienda con tu nombre o tu número de factura.', entregado: 'Pedido entregado. ¡Gracias por tu compra!' };
+  function seguimiento(p, fch) {
+    var pasos = p.entrega === 'domicilio' ? ['recibido', 'preparando', 'enviado', 'entregado'] : ['recibido', 'preparando', 'listo', 'entregado'];
+    var hist = { recibido: p.fecha }; (p.envio_historial || []).forEach(function (h) { hist[h.estado] = h.fecha; });
+    var actual = Math.max(0, pasos.indexOf(p.envio));
+    return '<div class="seguimiento"><ol aria-label="Estado del pedido">' + pasos.map(function (e, i) {
+      var cls = i < actual ? 'hecho' : i === actual ? 'actual' : '';
+      return '<li class="' + cls + '"' + (i === actual ? ' aria-current="step"' : '') + '><span class="pto" aria-hidden="true"></span><b>' + ENVIOS[e] + '</b>' + (i <= actual && hist[e] ? '<small>' + fch(hist[e]) + '</small>' : '') + '</li>';
+    }).join('') + '</ol><p>' + AYUDA_ENVIO[p.envio] + '</p></div>';
+  }
   function sPedidos(c) {
     c.innerHTML = '<h2>Mis pedidos</h2><p class="sub-c">Tus compras con esta cuenta o con el correo ' + esc(yo.correo) + '.</p><p class="cargando-c">Cargando tus pedidos…</p>';
     api('pedidos').then(function (ls) {
@@ -320,7 +337,8 @@
       var fch = function (iso) { try { return new Date(iso).toLocaleDateString('es-SV', { timeZone: 'America/El_Salvador', day: 'numeric', month: 'long', year: 'numeric' }); } catch (e) { return iso; } };
       c.querySelector('.cargando-c').outerHTML = ls.length ? '<div class="pedidos">' + ls.map(function (p) {
         return '<article class="pedido"><div class="pe-cab"><div><b>Factura ' + String(p.correlativo).padStart(6, '0') + '</b><span>' + fch(p.fecha) + ' · ' + (PAGOS[p.pago] || p.pago) + ' · ' + (p.entrega === 'domicilio' ? 'Entrega a domicilio' : 'Recoger en tienda') + '</span></div><div class="pe-tot">' + money(p.ventas_gravadas) +
-          (p.estado === 'anulada' ? '<span class="etq-c mal">Anulada</span>' : '<span class="etq-c ok">Emitida</span>') + '</div></div>' +
+          (p.estado === 'anulada' ? '<span class="etq-c mal">Anulada</span>' : p.envio ? '<span class="etq-c' + (p.envio === 'entregado' ? ' ok' : '') + '">' + ENVIOS[p.envio] + '</span>' : '<span class="etq-c ok">Emitida</span>') + '</div></div>' +
+          (p.estado !== 'anulada' && p.envio ? seguimiento(p, fch) : '') +
           '<ul>' + (p.productos || []).map(function (x) { return '<li>' + esc(x) + '</li>'; }).join('') + '</ul>' +
           (p.estado === 'anulada' ? '' : '<div class="pe-acc"><button class="btn sec chico" type="button" data-pdf="' + p.id + '">Descargar factura</button><button class="btn sec chico" type="button" data-reenviar="' + p.id + '">Enviarla a mi correo</button></div>') + '</article>';
       }).join('') + '</div>' : '<div class="vacio-c"><p>Todavía no tienes pedidos.</p><a class="btn" href="/">Ir a la tienda</a></div>';
