@@ -475,7 +475,8 @@
         (msg ? '<p class="aviso-err" role="alert">' + esc(msg) + '</p>' : '') +
         (chk.pago === 'paypal' ? '<div id="paypal-botones"></div><p class="legal" id="paypal-estado" role="status"></p>'
           : '<button class="btn" type="button" id="confirmar">' + (chk.pago === 'tarjeta' ? 'Pagar ' : 'Confirmar compra · ') + money(c.total) + '</button>') +
-        '<p class="legal">Al confirmar se emite tu factura de consumidor final a nombre de ' + (chk.nombre.trim() ? esc(chk.nombre.trim()) : 'quien escribas en el paso 1') + '.</p></aside>' +
+        '<p class="legal" id="legal-nombre">Al confirmar se emite tu factura de consumidor final a nombre de ' + (chk.nombre.trim() ? esc(chk.nombre.trim()) : 'quien escribas en el paso 1') + '.</p>' +
+        '<p class="legal">Al comprar aceptas los <a href="/terminos" target="_blank" rel="noopener">Términos y condiciones</a> y la <a href="/privacidad" target="_blank" rel="noopener">Política de privacidad</a>.</p></aside>' +
       '</div>';
     pintarCV();
     if (chk.pago === 'paypal') montarPayPal();
@@ -497,7 +498,7 @@
     chk[id] = e.target.value; guardarChk();
     if (id.charAt(0) === 't' && id !== 'tel') pintarCV();
     if (errores[id] && !REGLAS[id](chk[id])) validar(id); /* el error se borra apenas se corrige */
-    if (id === 'nombre') { var lg = $('.orden .legal'); if (lg) lg.textContent = 'Al confirmar se emite tu factura de consumidor final a nombre de ' + (chk.nombre.trim() || 'quien escribas en el paso 1') + '.'; }
+    if (id === 'nombre') { var lg = $('#legal-nombre'); if (lg) lg.textContent = 'Al confirmar se emite tu factura de consumidor final a nombre de ' + (chk.nombre.trim() || 'quien escribas en el paso 1') + '.'; }
   });
   document.addEventListener('focusout', function (e) { var id = e.target.dataset && e.target.dataset.campo; if (id && chk[id] !== '') validar(id); });
   document.addEventListener('change', function (e) { if (e.target.dataset && e.target.dataset.campo === 'municipio') { chk.municipio = e.target.value; guardarChk(); } });

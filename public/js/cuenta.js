@@ -120,6 +120,7 @@
       html = cab('Crea tu cuenta', 'Guarda tus direcciones, sigue tus pedidos y descarga tus facturas.') +
         '<form id="f-acc" novalidate>' + campo('acc-nombre', 'Nombre completo', 'text', 'autocomplete="name" maxlength="80"') + campo('acc-correo', 'Correo', 'email', 'autocomplete="email" maxlength="120"') +
         campo('acc-clave', 'Contraseña', 'password', 'autocomplete="new-password" maxlength="72" aria-describedby="acc-ayuda"') + '<p class="acc-ayuda" id="acc-ayuda">Al menos 8 caracteres, con letras y números.</p>' +
+        '<p class="acc-legal">Al crear tu cuenta aceptas los <a href="/terminos" target="_blank" rel="noopener">Términos y condiciones</a> y la <a href="/privacidad" target="_blank" rel="noopener">Política de privacidad</a>.</p>' +
         '<p class="err" hidden></p><button class="btn" type="submit">Crear cuenta</button></form>' +
         '<p class="acc-pie">¿Ya tienes cuenta? <a href="#" data-acceso="entrar">Inicia sesión</a></p>';
     } else if (modo === 'recuperar') {
