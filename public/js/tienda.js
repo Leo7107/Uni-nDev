@@ -340,7 +340,8 @@
     var a = e.target.closest('a[href]'); if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || a.target) return;
     var h = a.getAttribute('href');
     if (a.dataset.catIr) return;
-    if (h.charAt(0) === '/') { e.preventDefault(); if (a.hasAttribute('data-cerrar-panel')) cerrarPanel(); navegar(h); }
+    /* Solo las páginas de la tienda; /admin y lo demás se abren normal. */
+    if (/^\/($|[#?]|producto\/|pagar|factura|cuenta)/.test(h)) { e.preventDefault(); if (a.hasAttribute('data-cerrar-panel')) cerrarPanel(); navegar(h); }
     else if (h.charAt(0) === '#' && vistaActual !== 'v-tienda') { e.preventDefault(); navegar('/' + h); }
   }, true);
 
