@@ -23,6 +23,24 @@ function correoHTML(f) {
   <p style="font-size:13px;color:#6b7080;margin-top:16px">N.º de control: ${f.control}<br>${esc(F.condicion(f))}</p>
   <p style="font-size:12px;color:#8a8f9c;margin-top:20px">UNIONDEV, S.A. de C.V. · Proyecto académico de Técnicas Contables. Documento sin validez fiscal.</p></div>`;
 }
+/* Versión en texto simple del correo (ayuda a que los filtros no lo marquen como spam). */
+function correoTexto(f) {
+  const lineas = f.items.map(it => `${it.q} x ${it.desc}${it.ver ? ' (' + it.ver + ')' : ''}: ${F.money(it.tot)}`).join('\n');
+  return `Hola ${f.cliente.nombre.split(' ')[0]}:
+
+Gracias por tu compra en UniónDev. Adjuntamos tu factura de consumidor final en PDF.
+${f.entrega === 'domicilio' ? 'Te llevaremos tu pedido a ' + f.municipio + ' en 24 a 48 horas.' : 'Tu pedido estará listo para recoger en nuestra tienda de San Salvador en 2 horas.'}
+
+${lineas}
+IVA incluido (13 %): ${F.money(f.iva)}
+Total: ${F.money(f.total)}
+
+N.º de control: ${f.control}
+${F.condicion(f)}
+
+UNIONDEV, S.A. de C.V. · San Salvador, El Salvador
+Proyecto académico de Técnicas Contables. Documento sin validez fiscal.`;
+}
 function esc(s) { return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
 
 async function enviarCorreo(f) {
@@ -33,7 +51,9 @@ async function enviarCorreo(f) {
   const info = await t.sendMail({
     from: `"UniónDev" <${ENV.GMAIL_USER || 'tienda@uniondev.test'}>`, to: f.cliente.correo, ...(ENV.COPIA_FACTURAS ? { bcc: ENV.COPIA_FACTURAS } : {}),
     subject: `Tu factura UniónDev ${f.control.slice(-6)} · ${F.money(f.total)}`,
+    text: correoTexto(f),
     html: correoHTML(f),
+    replyTo: ENV.GMAIL_USER || undefined,
     attachments: [{ filename: `Factura-UnionDev-${f.control.slice(-6)}.pdf`, content: pdf, contentType: 'application/pdf' }]
   });
   if (prueba) { console.log('[correo de prueba] para', f.cliente.correo, '· PDF', pdf.length, 'bytes'); if (ENV.CORREO_GUARDAR) require('fs').writeFileSync(ENV.CORREO_GUARDAR, info.message); }
