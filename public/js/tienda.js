@@ -749,7 +749,7 @@
 
   /* Lo que usa /js/cuenta.js (Mi cuenta, lista de deseos y datos guardados al pagar). */
   window.UDTienda = {
-    by: function (c) { return by(c); }, precioBase: precioBase, money: money, esc: esc, navegar: navegar, vis: vis,
+    by: function (c) { return by(c); }, productos: function () { return P; }, detalle: function (c) { return D[c]; }, precioTarjeta: precioTarjeta, precioBase: precioBase, money: money, esc: esc, navegar: navegar, vis: vis,
     repintarPago: function () { if (vistaActual === 'v-pagar') pintarPagar(); }, guardarChk: function () { guardarChk(); },
     alAgregar: function (cod) { var p = by(cod); if (!p) return; agregar(cod, grupos(p).map(function () { return 0; }), 1); abrirPanel(); },
     MUNICIPIOS: MUNICIPIOS

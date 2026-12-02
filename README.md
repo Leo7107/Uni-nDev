@@ -33,13 +33,16 @@ La documentación completa del proyecto se escribirá al final, cuando estén te
 - **Tienda:**
   - más ancha;
   - tarjetas destacadas primeras en cada fila, en color vivo con degradado y con fotos que se turnan;
-  - títulos de sección en un azul más profundo.
+  - títulos de sección en un azul más profundo;
+  - buscador de productos (lupa del encabezado o tecla `/`): busca por nombre, marca, categoría, código o característica, sin importar tildes.
+- **Páginas legales y pie de página:** `/terminos` y `/privacidad` (se generan desde `paginas/`), y un pie con enlaces de ayuda, contacto, horario y datos fiscales.
 
 ### Pendiente
 
 1. Revisar con el licenciado la contabilidad del panel y el Excel corregido.
 2. Crear una promoción de prueba en el panel y comprobar que aparece en el sitio real: en el banner, con el precio tachado y en la factura.
-3. Documentación completa de este README.
+3. Estado del pedido (preparando, enviado, entregado) en el panel y en "Mis pedidos".
+4. Documentación completa de este README.
 
 ## Excel del proyecto
 
