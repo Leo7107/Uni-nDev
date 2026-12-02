@@ -107,6 +107,14 @@ const ACCIONES = {
     };
   },
 
+  /* Libro de Excel del mes (misma estructura del Excel del proyecto). */
+  async c_excel(q) {
+    const d = await ACCIONES.conta(q);
+    const productos = await db.leer('/productos?select=cod,categoria,nombre,descripcion,marca,existencia,costo_unitario,precio_sin_iva,precio,activo');
+    const buf = await require('./_excel').libroMes(d, { productos });
+    return { nombre: 'UNIONDEV_Contabilidad_' + d.periodo + '.xlsx', base64: Buffer.from(buf).toString('base64') };
+  },
+
   /* Partida hecha a mano. */
   async c_partida(q, b) {
     const fecha = String(b.fecha || '');

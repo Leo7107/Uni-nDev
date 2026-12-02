@@ -28,13 +28,26 @@ document.addEventListener('udadmin', function () {
     api('conta', p || per ? { periodo: p || per } : {}).then(function (d) {
       D = d; per = d.periodo;
       c.innerHTML = '<div class="cab"><div><h1>Contabilidad</h1><p>UNIONDEV, S.A. de C.V. · Expresado en dólares de los Estados Unidos de América</p></div>' +
-        '<div class="herr"><label for="c-per">Mes contable</label><select id="c-per">' + d.periodos.map(function (x) { return '<option value="' + x.periodo + '"' + (x.periodo === per ? ' selected' : '') + '>' + esc(cap(x.nombre)) + (x.estado === 'cerrado' ? ' · cerrado' : '') + '</option>'; }).join('') + '</select><span id="c-estado"></span></div></div>' +
+        '<div class="herr"><label for="c-per">Mes contable</label><select id="c-per">' + d.periodos.map(function (x) { return '<option value="' + x.periodo + '"' + (x.periodo === per ? ' selected' : '') + '>' + esc(cap(x.nombre)) + (x.estado === 'cerrado' ? ' · cerrado' : '') + '</option>'; }).join('') + '</select><span id="c-estado"></span><button class="btn sec" type="button" id="c-excel">Descargar Excel</button></div></div>' +
         '<nav class="subtabs" aria-label="Contabilidad">' + SUBS.map(function (x) { return '<a href="#conta-' + x[0] + '" data-sub="' + x[0] + '">' + x[1] + '</a>'; }).join('') + '</nav>' +
         '<div id="conta-aviso"></div><div id="conta-cuerpo"></div>';
       $('#c-per').addEventListener('change', function () { per = this.value; recargar(); });
+      $('#c-excel').addEventListener('click', bajarExcel);
       pintar();
       if (y != null) window.scrollTo(0, y);
     }, function (e) { D = null; U.fallo(c)(e); });
+  }
+  /* Excel del mes con la estructura del Excel del proyecto (diario, mayor, balanza, estados, planilla, costos…). */
+  function bajarExcel() {
+    var b = $('#c-excel'); b.disabled = true; b.textContent = 'Preparando…';
+    api('c_excel', { periodo: per }).then(function (r) {
+      var bin = atob(r.base64), u8 = new Uint8Array(bin.length);
+      for (var i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+      var url = URL.createObjectURL(new Blob([u8], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+      var a = document.createElement('a'); a.href = url; a.download = r.nombre; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+      U.aviso('Excel de ' + D.nombre + ' descargado');
+    }, function (e) { if (e.message !== 'sesion') U.aviso(e.message); }).then(function () { b.disabled = false; b.textContent = 'Descargar Excel'; });
   }
   function recargar() { cargar(null, per, window.scrollY); }
   function cap(s) { return s.charAt(0).toUpperCase() + s.slice(1); }

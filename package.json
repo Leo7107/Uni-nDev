@@ -7,8 +7,11 @@
     "build": "node scripts/build.js",
     "dev": "node scripts/build.js && node scripts/dev.js"
   },
-  "engines": { "node": ">=18" },
+  "engines": {
+    "node": ">=18"
+  },
   "dependencies": {
+    "exceljs": "4.4.0",
     "jspdf": "2.5.1",
     "nodemailer": "6.9.14"
   }
