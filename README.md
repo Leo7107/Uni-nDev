@@ -17,6 +17,10 @@ La documentación completa del proyecto se escribirá al final, cuando estén te
   - cierre del mes con partidas de ajuste (depreciación, aguinaldo, vacaciones, liquidación del IVA) y de cierre (pérdidas y ganancias, ISR, reserva legal);
   - planilla (ISSS, AFP, renta y cuota patronal), costos mensuales, activo fijo, inventario por categoría, catálogo de cuentas y control de cuadres;
   - octubre de 2026 es el ejercicio del Excel del proyecto; desde noviembre cada venta, anulación, compra y ajuste de inventario genera su partida (sistema perpetuo con kardex).
+- **Cuentas de cliente:** registro, inicio de sesión, recuperación de contraseña por correo y "Mi cuenta" con datos, direcciones guardadas, historial de compras (descargar o reenviar facturas), método de pago preferido (solo marca y últimos 4 dígitos) y lista de deseos. Al pagar se llenan solos los datos y la dirección.
+- **Acceso al panel:** el mismo inicio de sesión de la tienda; las cuentas con rol `admin` ven "Panel de administración" en su menú. `/admin` ya no tiene login propio.
+- **Seguridad:** cabeceras de seguridad (CSP, X-Frame-Options, etc.), bloqueo de 15 minutos tras 5 intentos fallidos de contraseña y bitácora de las acciones del panel.
+- **Contabilidad en Excel:** botón "Descargar Excel" del mes con la estructura del Excel del proyecto y fórmulas enlazadas.
 - **PayPal Sandbox y correo:** configurados; la factura llega al correo del cliente con versión en texto y aviso de revisar spam.
 - **Promociones:**
   - se crean en el panel (porcentaje o monto; por producto, por categoría o para toda la tienda; con fecha de inicio y fin);
@@ -33,11 +37,9 @@ La documentación completa del proyecto se escribirá al final, cuando estén te
 
 ### Pendiente
 
-1. Botón **"Descargar Excel actualizado"** en el panel: genera el libro con la misma estructura del Excel del proyecto, conserva las hojas manuales y actualiza las que dependen de la tienda.
-2. Revisar con el licenciado la contabilidad del panel y el Excel corregido.
-3. Crear una promoción de prueba en el panel y comprobar que aparece en el sitio real: en el banner, con el precio tachado y en la factura.
-4. Inicio de sesión para clientes (por decidir).
-5. Documentación completa de este README.
+1. Revisar con el licenciado la contabilidad del panel y el Excel corregido.
+2. Crear una promoción de prueba en el panel y comprobar que aparece en el sitio real: en el banner, con el precio tachado y en la factura.
+3. Documentación completa de este README.
 
 ## Excel del proyecto
 
@@ -59,6 +61,7 @@ Se corren en orden en el **SQL Editor** de Supabase, con el traductor del navega
 5. `supabase/04-catalogo-inicial.sql`
 6. `supabase/05-promociones.sql`
 7. `supabase/06-contabilidad.sql`
+8. `supabase/07-cuentas.sql`
 
 ## Referencias de diseño (inspo)
 

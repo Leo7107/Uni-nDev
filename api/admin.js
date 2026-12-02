@@ -1,5 +1,6 @@
 /* /api/admin?a=<acción> · panel de administrador (una sola función de Vercel).
-   Acceso: inicio de sesión con Supabase Auth y correo incluido en ADMIN_EMAILS (separados por comas).
+   Acceso: la misma cuenta de la tienda, con rol admin en la tabla perfiles (o correo incluido en ADMIN_EMAILS).
+   Cada acción que cambia algo queda en la bitácora.
    Todas las lecturas y escrituras usan la clave secreta del servidor; el navegador solo recibe un token de sesión. */
 const { ENV, leerJSON, enviar, limitar } = require('./_util');
 const db = require('./_db');
@@ -7,6 +8,7 @@ const UD = require('../lib/datos.js');
 const F = require('../lib/factura.js');
 const cat = require('./_catalogo');
 const CONTA = require('./_contab');
+const AUTH = require('./_auth');
 
 const ADMINS = (process.env.ADMIN_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
 const COD = /^[A-Z]{3}-\d{3}$/;
@@ -27,10 +29,37 @@ function mensajeError(e) {
   return CONTA.mensaje(e);
 }
 
+/* Devuelve el usuario si la sesión es de una cuenta con rol admin. */
 async function verificarAdmin(req) {
-  const token = String(req.headers.authorization || '').replace(/^Bearer\s+/i, '');
-  if (!token) return null;
-  try { const u = await db.usuarioDelToken(token); return u && u.email && ADMINS.includes(u.email.toLowerCase()) ? u : null; } catch (e) { return null; }
+  const s = await AUTH.sesionDe(req);
+  return s && s.perfil.rol === 'admin' ? Object.assign(s.user, { email: s.perfil.correo }) : null;
+}
+
+/* Bitácora: nombre legible y un resumen corto de lo que se hizo (sin fotos ni datos pesados). */
+const NOMBRES = { compra: 'Compra de mercadería', ajuste: 'Ajuste de inventario', anular: 'Anulación de factura', producto_guardar: 'Producto guardado', subir: 'Foto de producto subida',
+  promocion_guardar: 'Promoción guardada', correo_prueba: 'Correo de prueba', reenviar: 'Factura reenviada', c_partida: 'Partida registrada', c_borrar: 'Partida borrada',
+  c_planilla_registrar: 'Planilla registrada', c_gastos_registrar: 'Gastos del mes registrados', c_cerrar: 'Cierre de mes', c_reabrir: 'Mes reabierto', c_supuestos: 'Supuestos modificados',
+  c_empleado: 'Empleado guardado', c_gasto: 'Gasto mensual modificado', c_cuenta: 'Cuenta contable agregada', c_excel: 'Excel contable descargado' };
+function resumen(a, b, q) {
+  const m = n => '$' + Number(n || 0).toFixed(2);
+  switch (a) {
+    case 'compra': return b.cod + ' · ' + b.cantidad + ' u. a ' + m(b.costo) + (b.referencia ? ' · ' + b.referencia : '');
+    case 'ajuste': return b.cod + ' · ' + (b.cantidad > 0 ? '+' : '') + b.cantidad + ' u. · ' + (b.motivo || '');
+    case 'anular': return 'Factura id ' + b.id + ' · ' + (b.motivo || '');
+    case 'reenviar': return 'Factura id ' + b.id;
+    case 'producto_guardar': return (b.cod || 'nuevo') + ' · ' + (b.nombre || '') + (b.precio ? ' · ' + m(b.precio) : '');
+    case 'subir': return b.cod || '';
+    case 'promocion_guardar': return (b.nombre || '') + ' · ' + (b.tipo === 'monto' ? m(b.valor) : (b.valor + ' %')) + (b.activa === false ? ' · terminada' : '');
+    case 'c_partida': return b.fecha + ' · ' + (b.concepto || '') + ' · ' + m((b.lineas || []).reduce((s, l) => s + (Number(l.debe) || 0), 0));
+    case 'c_borrar': return 'Partida id ' + b.id;
+    case 'c_planilla_registrar': case 'c_gastos_registrar': case 'c_cerrar': case 'c_reabrir': return b.periodo || '';
+    case 'c_supuestos': return Object.keys(b.valores || {}).map(k => k + ' = ' + b.valores[k]).join(', ');
+    case 'c_empleado': return (b.nombre || '') + ' · ' + m(b.salario) + (b.activo === false ? ' · inactivo' : '');
+    case 'c_gasto': return 'Gasto id ' + b.id + ' · ' + m(b.monto);
+    case 'c_cuenta': return b.codigo + ' · ' + (b.nombre || '');
+    case 'c_excel': return q.periodo || '';
+    default: return '';
+  }
 }
 
 const ACCIONES = {
@@ -101,29 +130,18 @@ const ACCIONES = {
     return { url: await db.subirFoto(ruta, buf, b.tipo) };
   },
   /* ---------- reenviar una factura emitida al correo que escribió el cliente ---------- */
+  /* ---------- bitácora ---------- */
+  async bitacora() { return db.leer('/bitacora?select=*&order=fecha.desc&limit=400'); },
   async reenviar(q, b) {
     const id = parseInt(b.id, 10); if (!(id > 0)) throw new Error('Factura inválida.');
     if (!ENV.GMAIL_USER || !ENV.GMAIL_APP_PASSWORD) throw new Error('Falta configurar GMAIL_USER y GMAIL_APP_PASSWORD en las variables del servidor.');
-    const [x] = await db.leer('/facturas?select=*&id=eq.' + id);
-    if (!x) throw new Error('Esa factura no existe.');
-    if (x.estado === 'anulada') throw new Error('Esta factura está anulada; no se puede reenviar.');
-    const det = await db.leer('/factura_detalle?select=*&factura_id=eq.' + id + '&order=linea.asc');
-    const n = v => Number(v) || 0;
-    const f = {
-      id: x.id, correlativo: x.correlativo, control: x.control, codigo: String(x.codigo_generacion || '').toUpperCase(), fecha: x.fecha,
-      cliente: { nombre: x.cliente_nombre, correo: x.cliente_correo, tel: x.cliente_tel || '', dui: x.cliente_dui || '' },
-      entrega: x.entrega, municipio: x.municipio || '', dir: x.direccion || '', ref: x.referencia || '', pago: x.pago,
-      items: det.map(d => ({ cod: d.cod, desc: d.descripcion, ver: d.version || '', encargo: d.por_encargo, q: d.cantidad, pu: n(d.precio_unitario), tot: n(d.total), sin: n(d.ventas_netas), iva: n(d.iva),
-        normal: d.precio_normal == null ? n(d.precio_unitario) : n(d.precio_normal), descuento: n(d.descuento), promo: d.promocion || '' })),
-      total: n(x.ventas_gravadas), iva: n(x.iva_debito), gravadas: n(x.ventas_netas)
-    };
-    const pd = x.pago_detalle || {};
-    if (x.pago === 'tarjeta-prueba' && pd.ult4) f.tarjeta = pd;
-    if (x.pago === 'paypal' && pd.captura) f.paypal = pd;
+    const r = await require('./_facturas').facturaDesdeDB(id);
+    if (!r) throw new Error('Esa factura no existe.');
+    if (r.x.estado === 'anulada') throw new Error('Esta factura está anulada; no se puede reenviar.');
     const pedido = require('./pedido');
-    try { await pedido.enviarCorreo(f); } catch (e) { console.error('reenviar', e.message); throw new Error(pedido.errorGmail(e)); }
+    try { await pedido.enviarCorreo(r.f); } catch (e) { console.error('reenviar', e.message); throw new Error(pedido.errorGmail(e)); }
     await db.marcarCorreoEnviado(id).catch(e => console.error('marcar correo', e.message));
-    return { enviadoA: x.cliente_correo };
+    return { enviadoA: r.x.cliente_correo };
   },
   /* ---------- correo: factura de muestra al administrador ---------- */
   async correo_prueba(q, b, u) {
@@ -209,27 +227,19 @@ module.exports = async (req, res) => {
   const url = new URL(req.url, 'http://x'), a = url.searchParams.get('a') || '';
   const q = Object.fromEntries(url.searchParams);
   if (!db.configurada()) return enviar(res, 503, { error: 'La base de datos no está configurada (faltan SUPABASE_URL y SUPABASE_SECRET_KEY).' });
-  if (!ADMINS.length) return enviar(res, 503, { error: 'Falta ADMIN_EMAILS: el correo del administrador en las variables del servidor.' });
-
-  if (a === 'login') {
-    if (req.method !== 'POST') return enviar(res, 405, { error: 'Método no permitido.' });
-    if (!limitar(req, 8, 10 * 60 * 1000)) return enviar(res, 429, { error: 'Demasiados intentos. Espera unos minutos.' });
-    try {
-      const b = await leerJSON(req), correo = String(b.correo || '').trim().toLowerCase();
-      if (!ADMINS.includes(correo)) return enviar(res, 401, { error: 'Correo o contraseña incorrectos.' });
-      const s = await db.iniciarSesion(correo, String(b.clave || ''));
-      return enviar(res, 200, { token: s.access_token, expira: Date.now() + (s.expires_in || 3600) * 1000, correo });
-    } catch (e) { return enviar(res, 401, { error: 'Correo o contraseña incorrectos.' }); }
-  }
+  /* El panel ya no tiene inicio de sesión propio: se entra con la cuenta de la tienda. */
+  if (a === 'login') return enviar(res, 410, { error: 'Inicia sesión desde la tienda con tu cuenta de administrador.' });
 
   const accion = ACCIONES[a] || CONTA.ACCIONES[a];
   if (!accion) return enviar(res, 404, { error: 'Acción desconocida.' });
   if ((ESCRITURA.has(a) || CONTA.ESCRITURA.includes(a)) !== (req.method === 'POST')) return enviar(res, 405, { error: 'Método no permitido.' });
   const u = await verificarAdmin(req);
-  if (!u) return enviar(res, 401, { error: 'Tu sesión venció. Vuelve a iniciar sesión.' });
+  if (!u) return enviar(res, 401, { error: 'Tu sesión venció o tu cuenta no es de administrador. Inicia sesión en la tienda.' });
   try {
     const b = req.method === 'POST' ? await leerJSON(req, a === 'subir' ? 5000000 : 300000) : {};
-    enviar(res, 200, { datos: await accion(q, b, u) });
+    const datos = await accion(q, b, u);
+    if (NOMBRES[a]) await AUTH.bitacora(u.email, NOMBRES[a], resumen(a, b, q), req);
+    enviar(res, 200, { datos });
   } catch (e) {
     const m = mensajeError(e);
     if (!m) console.error('admin', a, e.message);

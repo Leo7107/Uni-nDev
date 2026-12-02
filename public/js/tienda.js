@@ -17,6 +17,7 @@
   var ARROW = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8"/></svg>';
   var PLUS = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>';
   var CHECK = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg>';
+  var CORAZON = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.5s-7.5-4.6-9.3-9.2C1.5 8 3.6 4.5 7.2 4.5c2 0 3.6 1.1 4.8 2.8 1.2-1.7 2.8-2.8 4.8-2.8 3.6 0 5.7 3.5 4.5 6.8-1.8 4.6-9.3 9.2-9.3 9.2z"/></svg>';
   var IZQ = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 6-6 6 6 6"/></svg>';
   var DER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>';
 
@@ -73,6 +74,7 @@
       '<a class="abrir" href="/producto/' + p.cod + '" aria-label="Ver ' + esc(p.nombre) + '"><span class="arte">' + vis(p) + '</span>' +
       '<span class="etq">' + etiqueta(p) + '</span><h3>' + esc(p.nombre) + '</h3><span class="sp">' + esc(p.sp) + '</span></a>' +
       '<div class="pie">' + precioTarjeta(p) +
+      '<button class="deseo" type="button" data-deseo="' + p.cod + '" aria-pressed="false" aria-label="Guardar ' + esc(p.nombre) + ' en tu lista de deseos">' + CORAZON + '</button>' +
       '<button class="mas" type="button" data-add="' + p.cod + '" aria-label="Agregar ' + esc(p.nombre) + ' al carrito"' + (q <= 0 ? ' disabled' : '') + '>' + PLUS + '</button></div></article>';
   }
   function precioTarjeta(p) {
@@ -180,6 +182,7 @@
     }).join('');
     $$('#v-tienda [data-flechas]').forEach(function (f) { f.innerHTML = flechasHtml(); });
     $$('#v-tienda .fila').forEach(actFlechas);
+    if (window.UDCuenta) window.UDCuenta.marcarDeseos();
   }
   function actFlechas(fila) {
     var f = fila.parentNode.querySelector('[data-flechas="' + fila.dataset.fila + '"]'); if (!f) return;
@@ -290,7 +293,8 @@
       gs +
       '<div class="disp">' + disp + '</div>' +
       '<div class="accion"><div class="cant" aria-label="Cantidad"><button type="button" data-cant="-1" aria-label="Menos"' + (vista.cant <= 1 ? ' disabled' : '') + '>−</button><span>' + vista.cant + '</span><button type="button" data-cant="1" aria-label="Más"' + (vista.cant >= max ? ' disabled' : '') + '>+</button></div>' +
-        '<button class="btn" type="button" id="agregar"' + (max <= 0 ? ' disabled' : '') + '>Agregar al carrito</button></div>' +
+        '<button class="btn" type="button" id="agregar"' + (max <= 0 ? ' disabled' : '') + '>Agregar al carrito</button>' +
+        '<button class="deseo grande" type="button" data-deseo="' + p.cod + '" aria-pressed="false" aria-label="Guardar en tu lista de deseos">' + CORAZON + '</button></div>' +
       '<ul class="extras">' +
         '<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l3 3v15H6z"/><path d="M9 9h6M9 13h6M9 17h3"/></svg><span><b>Factura de consumidor final</b> en tu correo al comprar.</span></li>' +
         '<li><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="m9 12 2 2 4-4"/></svg><span><b>Garantía de fábrica ' + esc(p.marca) + '.</b></span></li>' +
@@ -302,7 +306,7 @@
   var vistaActual = 'v-tienda';
   function menuTransparente() { var t = $('.top'); if (t) t.classList.toggle('sobre', vistaActual === 'v-tienda' && scrollY < 24); }
   window.addEventListener('scroll', menuTransparente, { passive: true });
-  function mostrar(id) { vistaActual = id; ['v-tienda', 'v-producto', 'v-pagar', 'v-factura'].forEach(function (x) { $('#' + x).hidden = x !== id; }); menuTransparente(); }
+  function mostrar(id) { vistaActual = id; ['v-tienda', 'v-producto', 'v-pagar', 'v-factura', 'v-cuenta'].forEach(function (x) { $('#' + x).hidden = x !== id; }); menuTransparente(); }
   function navegar(url) { history.pushState(null, '', url); ruta(); }
   function ruta() {
     $('#toast').hidden = true;
@@ -313,6 +317,10 @@
     } else if (path === '/pagar') {
       vista = { cod: null, sel: [], img: 0, cant: 1 };
       mostrar('v-pagar'); pintarPagar(); document.title = 'Pagar · UniónDev'; window.scrollTo(0, 0);
+    } else if (path === '/cuenta') {
+      vista = { cod: null, sel: [], img: 0, cant: 1 };
+      mostrar('v-cuenta'); document.title = 'Mi cuenta · UniónDev'; window.scrollTo(0, 0);
+      if (window.UDCuenta) window.UDCuenta.pintar();
     } else if (path === '/factura') {
       vista = { cod: null, sel: [], img: 0, cant: 1 };
       mostrar('v-factura'); pintarFactura(); document.title = 'Tu factura · UniónDev'; window.scrollTo(0, 0);
@@ -327,6 +335,8 @@
   }
   /* Enlaces internos sin recargar la página. */
   document.addEventListener('click', function (e) {
+    var dz = e.target.closest('[data-deseo]');
+    if (dz) { e.preventDefault(); if (window.UDCuenta) window.UDCuenta.alternarDeseo(dz.dataset.deseo); return; }
     var a = e.target.closest('a[href]'); if (!a || e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || a.target) return;
     var h = a.getAttribute('href');
     if (a.dataset.catIr) return;
@@ -433,6 +443,7 @@
       (opc.ayuda ? '<span class="ayuda-t">' + opc.ayuda + '</span>' : '') + '<span class="err" id="e-' + id + '"' + (err ? '' : ' hidden') + '>' + esc(err) + '</span></div>';
   }
   function pintarPagar(msg) {
+    if (window.UDCuenta) window.UDCuenta.prellenar(chk);
     var c = cuenta(), el = $('#v-pagar');
     if (!c.ls.length) {
       el.innerHTML = '<div class="wrap pago-cab"><h1>Tu carrito está vacío.</h1><p>Agrega productos para continuar con el pago.</p><p style="margin-top:18px"><a class="btn" href="/">Ir a la tienda</a></p></div>';
@@ -467,6 +478,7 @@
       '</div>';
     pintarCV();
     if (chk.pago === 'paypal') montarPayPal();
+    if (window.UDCuenta) window.UDCuenta.trasPagar(chk);
   }
   function validar(id) {
     var f = REGLAS[id]; if (!f) return '';
@@ -512,7 +524,7 @@
     };
   }
   function postJSON(url, datos) {
-    return fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(datos) })
+    return fetch(url, { method: 'POST', headers: Object.assign({ 'Content-Type': 'application/json' }, window.UDCuenta ? window.UDCuenta.cabecera() : {}), body: JSON.stringify(datos) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok) throw new Error(d.error || 'El servidor respondió con un error (' + r.status + ').'); return d; }); });
   }
   function emitir(extra) {
@@ -527,6 +539,7 @@
       /* Existencias que devolvió la base de datos; sin base de datos, se descuentan en este navegador. */
       if (r.existencias) aplicarExistencias(r.existencias); else c.ls.forEach(function (x) { if (esBase(x.l.sel)) x.p.stock = Math.max(0, x.p.stock - x.l.q); });
       carro = {}; guardar(); pintarPanel(); pintarTienda();
+      if (window.UDCuenta) window.UDCuenta.trasCompra(chk);
       navegar('/factura');
     }, function (e) {
       pasCerrar();
@@ -732,6 +745,14 @@
     }, function () {});
   }
 
+  /* Lo que usa /js/cuenta.js (Mi cuenta, lista de deseos y datos guardados al pagar). */
+  window.UDTienda = {
+    by: function (c) { return by(c); }, precioBase: precioBase, money: money, esc: esc, navegar: navegar, vis: vis,
+    repintarPago: function () { if (vistaActual === 'v-pagar') pintarPagar(); }, guardarChk: function () { guardarChk(); },
+    alAgregar: function (cod) { var p = by(cod); if (!p) return; agregar(cod, grupos(p).map(function () { return 0; }), 1); abrirPanel(); },
+    MUNICIPIOS: MUNICIPIOS
+  };
+  document.dispatchEvent(new Event('udtienda'));
   pintarTienda(); pintarPanel(); ruta(); cargarCatalogo();
   (function () {
     var b = $('#inicio');

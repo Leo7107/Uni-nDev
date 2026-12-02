@@ -15,6 +15,7 @@ const API = {
   '/api/config': require('../api/config.js'),
   '/api/inventario': require('../api/inventario.js'),
   '/api/admin': require('../api/admin.js'),
+  '/api/cuenta': require('../api/cuenta.js'),
   '/api/catalogo': require('../api/catalogo.js'),
   '/api/pagina': require('../api/pagina.js'),
   '/api/pedido': require('../api/pedido.js'),
@@ -23,7 +24,7 @@ const API = {
 };
 function archivo(url) {
   let p = decodeURIComponent(url.split('?')[0]);
-  if (p === '/pagar' || p === '/factura') p = '/index.html';
+  if (p === '/pagar' || p === '/factura' || p === '/cuenta') p = '/index.html';
   const candidatos = [p, p + '.html', path.join(p, 'index.html')];
   for (const c of candidatos) {
     const f = path.join(PUB, path.normalize(c));
@@ -31,7 +32,12 @@ function archivo(url) {
   }
   return null;
 }
+/* Mismas cabeceras que vercel.json (seguridad, caché), para probarlas en local. */
+const VERCEL = JSON.parse(fs.readFileSync(path.join(R, 'vercel.json'), 'utf8'));
+const CABECERAS = (VERCEL.headers || []).map(h => ({ re: new RegExp('^' + h.source.replace(/:[a-z]+/gi, '[^/]+') + '$'), headers: h.headers }));
 http.createServer(async (req, res) => {
+  const p0 = req.url.split('?')[0];
+  CABECERAS.forEach(c => { if (c.re.test(p0)) c.headers.forEach(h => res.setHeader(h.key, h.value)); });
   /* Mismos rewrites que vercel.json */
   let m = /^\/producto\/([^/?]+)/.exec(req.url);
   if (m) req.url = '/api/pagina?cod=' + encodeURIComponent(m[1]);

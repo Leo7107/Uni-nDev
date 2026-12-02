@@ -14,10 +14,12 @@ function enviar(res, codigo, datos) {
 }
 /* Límite simple por IP (en memoria; cada instancia de Vercel lleva su propia cuenta). */
 const visitas = new Map();
-function limitar(req, max, ventanaMs) {
+/* Límite de solicitudes por conexión; `grupo` separa los contadores (comprar, iniciar sesión, registrarse…). */
+function limitar(req, max, ventanaMs, grupo) {
   const ip = String(req.headers['x-forwarded-for'] || req.socket?.remoteAddress || 'local').split(',')[0].trim();
-  const ahora = Date.now(), lista = (visitas.get(ip) || []).filter(t => ahora - t < ventanaMs);
-  lista.push(ahora); visitas.set(ip, lista);
+  const k = (grupo || req.url.split('?')[0]) + '|' + ip;
+  const ahora = Date.now(), lista = (visitas.get(k) || []).filter(t => ahora - t < ventanaMs);
+  lista.push(ahora); visitas.set(k, lista);
   return lista.length <= max;
 }
 async function tokenPayPal() {

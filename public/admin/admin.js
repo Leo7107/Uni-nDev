@@ -11,45 +11,46 @@
   var TIPOS = { entrada: 'Compra', salida: 'Venta', 'ajuste-entrada': 'Ajuste +', 'ajuste-salida': 'Ajuste −', devolucion: 'Devolución', ajuste: 'Ajuste' };
   var mesActual = new Date().toLocaleString('sv-SE', { timeZone: 'America/El_Salvador' }).slice(0, 7);
 
-  /* ---------- sesión ---------- */
-  var sesion = null;
-  try { sesion = JSON.parse(sessionStorage.getItem('ud-admin') || 'null'); } catch (e) {}
-  if (sesion && sesion.expira < Date.now()) sesion = null;
-
-  function api(accion, params, cuerpo) {
-    var qs = Object.keys(params || {}).map(function (k) { return '&' + k + '=' + encodeURIComponent(params[k]); }).join('');
+  /* ---------- sesión: la misma cuenta de la tienda (rol admin) ---------- */
+  var CLAVE = 'ud-sesion', sesion = null;
+  try { sesion = JSON.parse(localStorage.getItem(CLAVE) || 'null'); } catch (e) {}
+  function guardarSes(s) { sesion = s; try { if (s) localStorage.setItem(CLAVE, JSON.stringify(s)); else localStorage.removeItem(CLAVE); } catch (e) {} }
+  function renovar() {
+    if (!sesion || !sesion.refresh) return Promise.reject(new Error('sesion'));
+    return fetch('/api/cuenta?a=renovar', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ refresh: sesion.refresh }) })
+      .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error('sesion'); guardarSes(d.datos); return d.datos; }); });
+  }
+  function llamar(accion, qs, cuerpo) {
     return fetch('/api/admin?a=' + accion + qs, {
       method: cuerpo ? 'POST' : 'GET',
       headers: Object.assign({ 'Content-Type': 'application/json' }, sesion ? { Authorization: 'Bearer ' + sesion.token } : {}),
       body: cuerpo ? JSON.stringify(cuerpo) : undefined
-    }).then(function (r) {
-      return r.json().catch(function () { return {}; }).then(function (d) {
-        if (r.status === 401 && accion !== 'login') { salir('Tu sesión venció. Vuelve a iniciar sesión.'); throw new Error('sesion'); }
-        if (!r.ok) throw new Error(d.error || 'No se pudo completar la acción (' + r.status + ').');
-        return accion === 'login' ? d : d.datos;
-      });
+    }).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { r: r, d: d }; }); });
+  }
+  function api(accion, params, cuerpo) {
+    var qs = Object.keys(params || {}).map(function (k) { return '&' + k + '=' + encodeURIComponent(params[k]); }).join('');
+    var previo = sesion && sesion.expira < Date.now() + 60000 ? renovar().catch(function () { return null; }) : Promise.resolve();
+    return previo.then(function () { return llamar(accion, qs, cuerpo); }).then(function (x) {
+      if (x.r.status !== 401) return x;
+      return renovar().then(function () { return llamar(accion, qs, cuerpo); }, function () { return x; });
+    }).then(function (x) {
+      if (x.r.status === 401) { salir('Tu sesión venció o tu cuenta no es de administrador. Vuelve a iniciar sesión en la tienda.'); throw new Error('sesion'); }
+      if (!x.r.ok) throw new Error(x.d.error || 'No se pudo completar la acción (' + x.r.status + ').');
+      return x.d.datos;
     });
   }
   function salir(msg) {
-    sesion = null; try { sessionStorage.removeItem('ud-admin'); } catch (e) {}
     $('#v-panel').hidden = true; $('#v-login').hidden = false;
-    var er = $('#l-err'); er.textContent = msg || ''; er.hidden = !msg;
-    $('#l-correo').focus();
+    if (msg) $('#l-msg').textContent = msg;
   }
-  $('#form-login').addEventListener('submit', function (e) {
-    e.preventDefault();
-    var correo = $('#l-correo').value.trim(), clave = $('#l-clave').value, er = $('#l-err'), b = $('#l-btn');
-    if (!correo || !clave) { er.textContent = 'Escribe tu correo y tu contraseña.'; er.hidden = false; return; }
-    b.disabled = true; b.textContent = 'Entrando…'; er.hidden = true;
-    api('login', null, { correo: correo, clave: clave }).then(function (d) {
-      sesion = d; try { sessionStorage.setItem('ud-admin', JSON.stringify(d)); } catch (e2) {}
-      $('#l-clave').value = ''; entrar();
-    }, function (err) { er.textContent = err.message; er.hidden = false; }).then(function () { b.disabled = false; b.textContent = 'Iniciar sesión'; });
+  $('#salir').addEventListener('click', function () {
+    var t = sesion && sesion.token; guardarSes(null);
+    if (t) fetch('/api/cuenta?a=salir', { method: 'POST', headers: { Authorization: 'Bearer ' + t, 'Content-Type': 'application/json' }, body: '{}' }).catch(function () {});
+    location.href = '/';
   });
-  $('#salir').addEventListener('click', function () { salir(); });
 
   /* ---------- navegación ---------- */
-  var VISTAS = { resumen: vResumen, productos: vProductos, promociones: vPromos, inventario: vInventario, ventas: vVentas, libro: vLibro };
+  var VISTAS = { bitacora: vBitacora, resumen: vResumen, productos: vProductos, promociones: vPromos, inventario: vInventario, ventas: vVentas, libro: vLibro };
   function entrar() { $('#v-login').hidden = true; $('#v-panel').hidden = false; $('#quien').textContent = sesion.correo; ruta(); }
   function ruta() {
     if (!sesion) return;
@@ -64,6 +65,23 @@
   window.addEventListener('hashchange', ruta);
   function fallo(c) { return function (e) { if (e.message !== 'sesion') c.innerHTML = '<div class="bloque"><p class="err">' + esc(e.message) + '</p><p class="nota">Revisa tu conexión y vuelve a intentarlo.</p></div>'; }; }
   function aviso(t) { var el = $('#toast'); el.textContent = t; el.hidden = false; clearTimeout(aviso.t); aviso.t = setTimeout(function () { el.hidden = true; }, 3200); }
+
+  /* ---------- bitácora ---------- */
+  function vBitacora(c) {
+    api('bitacora').then(function (ls) {
+      c.innerHTML = '<div class="cab"><div><h1>Bitácora</h1><p>Quién hizo cada cambio en el panel y cuándo. Sirve como control interno: no se puede editar ni borrar desde aquí.</p></div>' +
+        '<div class="herr"><label for="b-buscar" hidden>Buscar</label><input id="b-buscar" type="search" placeholder="Buscar por usuario, acción o detalle" autocomplete="off"></div></div>' +
+        '<div class="tabla-caja"><table><thead><tr><th>Fecha y hora</th><th>Usuario</th><th>Acción</th><th>Detalle</th><th>IP</th></tr></thead><tbody id="b-filas"></tbody></table></div>' +
+        '<p class="nota">Se guardan los inicios de sesión de administradores (también los fallidos) y cada acción que cambia datos: compras, ajustes, anulaciones, productos, promociones, partidas, planilla, cierres y descargas del Excel.</p>';
+      var pintar = function (q) {
+        q = q.trim().toLowerCase();
+        var f = ls.filter(function (x) { return !q || (x.usuario + ' ' + x.accion + ' ' + x.detalle).toLowerCase().indexOf(q) >= 0; });
+        $('#b-filas').innerHTML = f.map(function (x) { return '<tr><td>' + fecha(x.fecha, true) + '</td><td>' + esc(x.usuario) + '</td><td>' + (/fallido|bloque/i.test(x.accion + x.detalle) ? '<span class="estado mal">' + esc(x.accion) + '</span>' : esc(x.accion)) + '</td><td class="desc">' + esc(x.detalle) + '</td><td class="num">' + esc(x.ip) + '</td></tr>'; }).join('') ||
+          '<tr><td colspan="5" class="vacio">' + (ls.length ? 'Nada coincide con la búsqueda.' : 'Todavía no hay acciones registradas.') + '</td></tr>';
+      };
+      pintar(''); $('#b-buscar').addEventListener('input', function () { pintar(this.value); });
+    }, fallo(c));
+  }
 
   /* ---------- resumen ---------- */
   function vResumen(c) {
@@ -498,5 +516,7 @@
   window.UDAdmin = { $: $, esc: esc, money: money, fecha: fecha, api: api, abrir: abrir, cerrar: cerrar, cab: cab, aviso: aviso, fallo: fallo, enviarForm: enviarForm, dlg: dlg,
     vista: function (nombre, fn) { VISTAS[nombre] = fn; } };
   document.dispatchEvent(new Event('udadmin'));
-  if (sesion) entrar(); else salir();
+  /* Solo entra si la cuenta de la tienda es de administrador. */
+  if (sesion && sesion.rol === 'admin') entrar();
+  else salir(sesion ? 'Tu cuenta (' + sesion.correo + ') no es de administrador. Inicia sesión en la tienda con una cuenta de administrador.' : '');
 })();

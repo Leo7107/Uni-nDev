@@ -46,15 +46,29 @@ function rpc(nombre, args) { return pedir('/rpc/' + nombre, { method: 'POST', bo
 
 /* Supabase Auth: inicio de sesión con correo y contraseña, y verificación del token del administrador. */
 async function auth(ruta, opciones) {
-  const r = await fetch(URL_BASE + '/auth/v1' + ruta, { ...opciones, headers: { apikey: CLAVE, 'Content-Type': 'application/json', ...((opciones && opciones.headers) || {}) } });
-  const d = await r.json().catch(() => ({}));
-  if (!r.ok) { const e = new Error(d.msg || d.error_description || d.message || ('Auth respondió ' + r.status)); e.status = r.status; throw e; }
+  const h = { apikey: CLAVE, 'Content-Type': 'application/json', ...((opciones && opciones.headers) || {}) };
+  /* Las rutas /admin de Auth necesitan la clave de servicio también como Bearer cuando es una clave antigua (JWT). */
+  if (ruta.startsWith('/admin') && CLAVE.startsWith('eyJ') && !h.Authorization) h.Authorization = 'Bearer ' + CLAVE;
+  const r = await fetch(URL_BASE + '/auth/v1' + ruta, { ...opciones, headers: h });
+  const texto = await r.text();
+  let d = {}; try { d = texto ? JSON.parse(texto) : {}; } catch (e) { d = {}; }
+  if (!r.ok) { const e = new Error(d.msg || d.error_description || d.message || d.error || ('Auth respondió ' + r.status)); e.status = r.status; e.codigo = d.error_code || d.code || ''; throw e; }
   return d;
 }
 function iniciarSesion(correo, clave) { return auth('/token?grant_type=password', { method: 'POST', body: JSON.stringify({ email: correo, password: clave }) }); }
 function usuarioDelToken(token) { return auth('/user', { method: 'GET', headers: { Authorization: 'Bearer ' + token } }); }
+/* Cuentas de clientes (Supabase Auth). La cuenta se crea ya confirmada desde el servidor. */
+function crearUsuario(correo, clave, datos) { return auth('/admin/users', { method: 'POST', body: JSON.stringify({ email: correo, password: clave, email_confirm: true, user_metadata: datos || {} }) }); }
+function refrescarSesion(refresh) { return auth('/token?grant_type=refresh_token', { method: 'POST', body: JSON.stringify({ refresh_token: refresh }) }); }
+function cerrarSesion(token) { return auth('/logout', { method: 'POST', headers: { Authorization: 'Bearer ' + token } }).catch(() => null); }
+function cambiarClave(token, clave) { return auth('/user', { method: 'PUT', headers: { Authorization: 'Bearer ' + token }, body: JSON.stringify({ password: clave }) }); }
+async function enlaceRecuperacion(correo, redirect) {
+  const d = await auth('/admin/generate_link', { method: 'POST', body: JSON.stringify({ type: 'recovery', email: correo, redirect_to: redirect }) });
+  return (d.properties && d.properties.action_link) || d.action_link || '';
+}
 
 function insertar(ruta, datos) { return pedir(ruta, { method: 'POST', headers: { Prefer: 'return=representation' }, body: JSON.stringify(datos) }); }
+function borrar(ruta) { return pedir(ruta, { method: 'DELETE', headers: { Prefer: 'return=minimal' } }); }
 function actualizar(ruta, datos) { return pedir(ruta, { method: 'PATCH', headers: { Prefer: 'return=representation' }, body: JSON.stringify(datos) }); }
 
 /* Supabase Storage: sube una foto al bucket público "productos" y devuelve su URL pública. */
@@ -67,4 +81,4 @@ async function subirFoto(ruta, buffer, tipo) {
 }
 function urlFotos() { return URL_BASE + '/storage/v1/object/public/productos/'; }
 
-module.exports = { configurada, emitirFactura, existencias, marcarCorreoEnviado, errorExistencia, leer, rpc, iniciarSesion, usuarioDelToken, insertar, actualizar, subirFoto, urlFotos };
+module.exports = { configurada, emitirFactura, existencias, marcarCorreoEnviado, errorExistencia, leer, rpc, iniciarSesion, usuarioDelToken, crearUsuario, refrescarSesion, cerrarSesion, cambiarClave, enlaceRecuperacion, insertar, borrar, actualizar, subirFoto, urlFotos };

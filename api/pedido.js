@@ -97,6 +97,11 @@ const manejador = async (req, res) => {
     try {
       const r = await db.emitirFactura({ ...f, pago_detalle: f.tarjeta || f.paypal || {} });
       f.id = r.id; f.correlativo = r.correlativo; f.control = r.control; existencias = r.existencias;
+      /* Si compra con su cuenta abierta, la factura queda en "Mis pedidos". */
+      if (req.headers.authorization) {
+        try { const ses = await require('./_auth').sesionDe(req); if (ses && !ses.sinPerfiles) await db.actualizar('/facturas?id=eq.' + r.id, { usuario_id: ses.user.id }); }
+        catch (e) { console.error('ligar factura a la cuenta', e.message); }
+      }
     } catch (e) {
       const sin = db.errorExistencia(e, cod => (f.items.find(i => i.cod === cod) || {}).desc);
       if (sin) return enviar(res, 409, { error: sin.mensaje + (f.pago === 'paypal' ? ' Tu pago en PayPal Sandbox quedó registrado; la tienda lo reembolsará.' : ''), sinExistencia: sin });

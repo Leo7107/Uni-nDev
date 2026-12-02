@@ -18,20 +18,15 @@
   </symbol>
 </svg>
 
-<!-- Inicio de sesión -->
+<!-- Acceso: se entra con la cuenta de la tienda -->
 <main id="v-login" class="login" hidden>
-  <form id="form-login" class="login-caja" novalidate>
+  <div class="login-caja">
     <div class="marca"><svg viewBox="0 0 208 241" aria-hidden="true"><use href="#logo"/></svg><span>Unión<b>Dev</b></span></div>
-    <h1>Administración</h1>
-    <p class="sub">Inventario, ventas y contabilidad de la tienda.</p>
-    <label for="l-correo">Correo</label>
-    <input id="l-correo" type="email" autocomplete="username" required>
-    <label for="l-clave">Contraseña</label>
-    <input id="l-clave" type="password" autocomplete="current-password" required>
-    <p class="err" id="l-err" role="alert" hidden></p>
-    <button class="btn" type="submit" id="l-btn">Iniciar sesión</button>
+    <h1>Panel de administración</h1>
+    <p class="sub" id="l-msg">Esta sección es solo para administradores. Inicia sesión en la tienda con tu cuenta de administrador y vuelve aquí desde el menú de tu cuenta.</p>
+    <a class="btn" href="/cuenta?entrar=admin" id="l-ir">Iniciar sesión en la tienda</a>
     <a class="volver" href="/">Volver a la tienda</a>
-  </form>
+  </div>
 </main>
 
 <!-- Panel -->
@@ -48,6 +43,7 @@
     <a href="#ventas" data-tab="ventas">Ventas</a>
     <a href="#libro" data-tab="libro">Libro de ventas</a>
     <a href="#conta" data-tab="conta">Contabilidad</a>
+    <a href="#bitacora" data-tab="bitacora">Bitácora</a>
   </nav>
   <main class="contenido" id="contenido" tabindex="-1"></main>
 </div>
