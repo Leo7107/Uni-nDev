@@ -11,7 +11,13 @@ La documentación completa del proyecto se escribirá al final, cuando estén te
 - **Catálogo y tienda:** 28 productos con fotos, versiones por encargo, carrito y pago (PayPal Sandbox, tarjeta de prueba, efectivo y transferencia).
 - **Factura de consumidor final:** en PDF para descargar, enviada por correo, con correlativo.
 - **Base de datos (Supabase):** inventario con kardex a costo promedio, libro de ventas y vistas contables.
-- **Panel de administración (`/admin`):** resumen, productos, promociones, inventario (compras y ajustes), ventas (anular) y libro de ventas.
+- **Panel de administración (`/admin`):** resumen, productos, promociones, inventario (compras y ajustes), ventas (anular y reenviar factura), libro de ventas y contabilidad.
+- **Contabilidad (pestaña del panel):**
+  - libro diario, libro mayor, hoja de trabajo (balance de comprobación con ajustes y cierre), estado de resultados, balance general y estado de cambios en el patrimonio;
+  - cierre del mes con partidas de ajuste (depreciación, aguinaldo, vacaciones, liquidación del IVA) y de cierre (pérdidas y ganancias, ISR, reserva legal);
+  - planilla (ISSS, AFP, renta y cuota patronal), costos mensuales, activo fijo, inventario por categoría, catálogo de cuentas y control de cuadres;
+  - octubre de 2026 es el ejercicio del Excel del proyecto; desde noviembre cada venta, anulación, compra y ajuste de inventario genera su partida (sistema perpetuo con kardex).
+- **PayPal Sandbox y correo:** configurados; la factura llega al correo del cliente con versión en texto y aviso de revisar spam.
 - **Promociones:**
   - se crean en el panel (porcentaje o monto; por producto, por categoría o para toda la tienda; con fecha de inicio y fin);
   - en la tienda salen el precio tachado y la etiqueta de oferta;
@@ -28,9 +34,10 @@ La documentación completa del proyecto se escribirá al final, cuando estén te
 ### Pendiente
 
 1. Botón **"Descargar Excel actualizado"** en el panel: genera el libro con la misma estructura del Excel del proyecto, conserva las hojas manuales y actualiza las que dependen de la tienda.
-2. Crear una promoción de prueba en el panel y comprobar que aparece en el sitio real: en el banner, con el precio tachado y en la factura.
-3. Inicio de sesión para clientes (por decidir).
-4. Documentación completa de este README.
+2. Revisar con el licenciado la contabilidad del panel (ver observaciones del Excel).
+3. Crear una promoción de prueba en el panel y comprobar que aparece en el sitio real: en el banner, con el precio tachado y en la factura.
+4. Inicio de sesión para clientes (por decidir).
+5. Documentación completa de este README.
 
 ## Scripts de base de datos
 
@@ -42,6 +49,7 @@ Se corren en orden en el **SQL Editor** de Supabase, con el traductor del navega
 4. `supabase/03-productos.sql`
 5. `supabase/04-catalogo-inicial.sql`
 6. `supabase/05-promociones.sql`
+7. `supabase/06-contabilidad.sql`
 
 ## Referencias de diseño (inspo)
 

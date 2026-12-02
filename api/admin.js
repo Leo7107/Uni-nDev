@@ -6,6 +6,7 @@ const db = require('./_db');
 const UD = require('../lib/datos.js');
 const F = require('../lib/factura.js');
 const cat = require('./_catalogo');
+const CONTA = require('./_contab');
 
 const ADMINS = (process.env.ADMIN_EMAILS || '').split(',').map(s => s.trim().toLowerCase()).filter(Boolean);
 const COD = /^[A-Z]{3}-\d{3}$/;
@@ -23,7 +24,7 @@ function mensajeError(e) {
   if (m.includes('FALTA_MOTIVO')) return 'Escribe el motivo.';
   if (m.includes('YA_ANULADA')) return 'Esa factura ya estaba anulada.';
   if (m.includes('FACTURA_NO_EXISTE')) return 'Esa factura no existe.';
-  return null;
+  return CONTA.mensaje(e);
 }
 
 async function verificarAdmin(req) {
@@ -221,9 +222,9 @@ module.exports = async (req, res) => {
     } catch (e) { return enviar(res, 401, { error: 'Correo o contraseña incorrectos.' }); }
   }
 
-  const accion = ACCIONES[a];
+  const accion = ACCIONES[a] || CONTA.ACCIONES[a];
   if (!accion) return enviar(res, 404, { error: 'Acción desconocida.' });
-  if (ESCRITURA.has(a) !== (req.method === 'POST')) return enviar(res, 405, { error: 'Método no permitido.' });
+  if ((ESCRITURA.has(a) || CONTA.ESCRITURA.includes(a)) !== (req.method === 'POST')) return enviar(res, 405, { error: 'Método no permitido.' });
   const u = await verificarAdmin(req);
   if (!u) return enviar(res, 401, { error: 'Tu sesión venció. Vuelve a iniciar sesión.' });
   try {

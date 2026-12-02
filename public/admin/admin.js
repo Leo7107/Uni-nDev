@@ -53,10 +53,13 @@
   function entrar() { $('#v-login').hidden = true; $('#v-panel').hidden = false; $('#quien').textContent = sesion.correo; ruta(); }
   function ruta() {
     if (!sesion) return;
-    var t = (location.hash || '#resumen').slice(1); if (!VISTAS[t]) t = 'resumen';
+    var h = (location.hash || '#resumen').slice(1), t = h.split('-')[0], sub = h.slice(t.length + 1); if (!VISTAS[t]) { t = 'resumen'; sub = ''; }
     Array.prototype.forEach.call(document.querySelectorAll('.tabs a'), function (a) { if (a.dataset.tab === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
-    var c = $('#contenido'); c.innerHTML = '<p class="cargando">Cargando…</p>';
-    VISTAS[t](c);
+    var c = $('#contenido');
+    /* Dentro de una misma sección con subpestañas (Contabilidad) no se borra la pantalla al cambiar de subpestaña. */
+    if (!(VISTAS[t].conservar && ruta.ultima === t)) c.innerHTML = '<p class="cargando">Cargando…</p>';
+    ruta.ultima = t;
+    VISTAS[t](c, sub);
   }
   window.addEventListener('hashchange', ruta);
   function fallo(c) { return function (e) { if (e.message !== 'sesion') c.innerHTML = '<div class="bloque"><p class="err">' + esc(e.message) + '</p><p class="nota">Revisa tu conexión y vuelve a intentarlo.</p></div>'; }; }
@@ -491,5 +494,9 @@
     else if (t.dataset.factura) dFactura(+t.dataset.factura);
   });
 
+  /* Herramientas compartidas con /admin/conta.js (pestaña Contabilidad). */
+  window.UDAdmin = { $: $, esc: esc, money: money, fecha: fecha, api: api, abrir: abrir, cerrar: cerrar, cab: cab, aviso: aviso, fallo: fallo, enviarForm: enviarForm, dlg: dlg,
+    vista: function (nombre, fn) { VISTAS[nombre] = fn; } };
+  document.dispatchEvent(new Event('udadmin'));
   if (sesion) entrar(); else salir();
 })();
