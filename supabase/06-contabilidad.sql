@@ -11,8 +11,9 @@
 --   gastos_mensuales   gastos que se pagan cada mes (hoja Costos mensuales)
 --   activos            inversión inicial del local (base de la depreciación)
 --
--- Octubre de 2026 sale del Excel, con tres correcciones acordadas: capital social = total necesario para arrancar
--- ($27,685.78, el inventario inicial se compra al contado), aguinaldo de 15 días y depreciación de las adecuaciones del local.
+-- Octubre de 2026 sale del Excel corregido (UNIONDEV_Archivo_Completo_corregido.xlsx): capital social = total necesario para
+-- arrancar ($27,803.92, el inventario inicial se compra al contado), gastos de constitución como gasto (NIIF para las PYMES,
+-- Sección 18), aguinaldo de 15 días y depreciación de las adecuaciones del local.
 -- Desde noviembre, las ventas, anulaciones, compras y
 -- ajustes de inventario de la tienda generan su partida con contab_sincronizar() (sistema perpetuo).
 -- =====================================================================
@@ -172,18 +173,18 @@ on conflict (periodo) do nothing;
 do $seed$
 begin
   -- Ya está la versión corregida de octubre: no se toca.
-  if exists (select 1 from partidas where periodo = '2026-10' and concepto like 'Compra de inventario inicial de mercadería al contado%') then return; end if;
-  -- Versión anterior (capital de $5,178.40, aguinaldo de 10 días, adecuaciones sin depreciar): se reemplaza octubre
+  if exists (select 1 from partidas where periodo = '2026-10' and concepto like '%NIIF para las PYMES%') then return; end if;
+  -- Versión anterior (capital de $5,178.40, aguinaldo de 10 días, adecuaciones sin depreciar, constitución como intangible): se reemplaza octubre
   -- y se reabren los meses cerrados después, porque sus saldos iniciales cambian.
   if exists (select 1 from partidas where periodo = '2026-10') then
     delete from partidas where periodo = '2026-10';
     delete from partidas where origen = 'cierre' and periodo > '2026-10';
     update periodos set estado = 'abierto', cerrado_en = null,
-           nota = 'Se reabrió porque se corrigió octubre (capital, aguinaldo y depreciación). Vuelve a cerrar el mes.'
+           nota = 'Se reabrió porque se corrigió octubre (capital, constitución, aguinaldo y depreciación). Vuelve a cerrar el mes.'
      where periodo > '2026-10' and estado = 'cerrado';
   end if;
   insert into partidas (orden_importado, numero, periodo, fecha, tipo, concepto, origen) values
-    (1, '1', '2026-10', date '2026-10-01', 'operacion', 'Asiento de apertura: aporte de capital para poner en marcha la empresa (bienes del local, inventario inicial y capital de trabajo de 2 meses)', 'excel'),
+    (1, '1', '2026-10', date '2026-10-01', 'operacion', 'Asiento de apertura: aporte de capital para poner en marcha la empresa (bienes del local, inventario inicial y capital de trabajo); los gastos de constitución y permisos se reconocen como gasto (NIIF para las PYMES, Sección 18)', 'excel'),
     (2, '2', '2026-10', date '2026-10-01', 'operacion', 'Compra de inventario inicial de mercadería al contado (IVA 13 %)', 'excel'),
     (3, '3', '2026-10', date '2026-10-31', 'operacion', 'Ventas de octubre al contado (precio sin IVA más IVA débito fiscal 13 %)', 'excel'),
     (4, '4', '2026-10', date '2026-10-31', 'operacion', 'Pago de planilla de octubre, con retenciones de ISSS, AFP y renta', 'excel'),
@@ -208,15 +209,15 @@ begin
   insert into partida_lineas (partida_id, orden, cuenta, subcuenta, debe, haber)
   select p.id, v.orden, v.cuenta, v.subcuenta, v.debe, v.haber from (values
     (1, 1, '1101', '110102 Caja chica', 200.00, 0),
-    (1, 2, '1101', '110103 Bancos', 22507.38, 0),
+    (1, 2, '1101', '110103 Bancos', 22625.52, 0),
     (1, 3, '1108', '', 380.03, 0),
     (1, 4, '1201', '120105 Mobiliario y equipo de oficina', 1237.99, 0),
     (1, 5, '1201', '120109 Adiciones y mejoras (adecuaciones del local)', 896.01, 0),
     (1, 6, '1201', '120110 Equipo de cómputo y punto de venta', 747.43, 0),
     (1, 7, '1201', '120111 Equipo de seguridad', 366.94, 0),
-    (1, 8, '1210', '121006 Gastos de constitución y permisos', 800.00, 0),
+    (1, 8, '4103', '410340 Gastos de constitución y permisos', 800.00, 0),
     (1, 9, '1212', '', 550.00, 0),
-    (1, 10, '3102', '', 0, 27685.78),
+    (1, 10, '3102', '', 0, 27803.92),
     (2, 1, '1104', '', 8500.18, 0),
     (2, 2, '1108', '', 1105.02, 0),
     (2, 3, '1101', '110103 Bancos', 0, 9605.20),
@@ -275,18 +276,18 @@ begin
     (15, 3, '2104', '210405 IVA por pagar', 0, 0.00),
     (16, 1, '5102', '', 11333.50, 0),
     (16, 2, '6101', '', 0, 11333.50),
-    (17, 1, '6101', '', 14650.38, 0),
+    (17, 1, '6101', '', 15450.38, 0),
     (17, 2, '4105', '', 0, 8500.18),
     (17, 3, '4102', '', 0, 4719.20),
-    (17, 4, '4103', '', 0, 1431.00),
+    (17, 4, '4103', '', 0, 2231.00),
     (18, 1, '6101', '', 0.00, 0),
     (18, 2, '2106', '', 0, 0.00),
     (19, 1, '6101', '', 0.00, 0),
     (19, 2, '3108', '', 0, 0.00),
     (20, 1, '6101', '', 0.00, 0),
     (20, 2, '3104', '', 0, 0.00),
-    (21, 1, '3106', '', 3316.88, 0),
-    (21, 2, '6101', '', 0, 3316.88)
+    (21, 1, '3106', '', 4116.88, 0),
+    (21, 2, '6101', '', 0, 4116.88)
   ) as v(oi, orden, cuenta, subcuenta, debe, haber) join partidas p on p.periodo = '2026-10' and p.orden_importado = v.oi;
 end;
 $seed$;

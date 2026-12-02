@@ -34,10 +34,19 @@ La documentación completa del proyecto se escribirá al final, cuando estén te
 ### Pendiente
 
 1. Botón **"Descargar Excel actualizado"** en el panel: genera el libro con la misma estructura del Excel del proyecto, conserva las hojas manuales y actualiza las que dependen de la tienda.
-2. Revisar con el licenciado la contabilidad del panel (ver observaciones del Excel).
+2. Revisar con el licenciado la contabilidad del panel y el Excel corregido.
 3. Crear una promoción de prueba en el panel y comprobar que aparece en el sitio real: en el banner, con el precio tachado y en la factura.
 4. Inicio de sesión para clientes (por decidir).
 5. Documentación completa de este README.
+
+## Excel del proyecto
+
+`documentos/UNIONDEV_Archivo_Completo_corregido.xlsx` es el libro contable de octubre de 2026 con las correcciones acordadas, y coincide al centavo con la contabilidad del panel:
+
+- capital social = total necesario para arrancar ($27,803.92); el inventario inicial se compra al contado;
+- gastos de constitución y permisos reconocidos como gasto (NIIF para las PYMES, Sección 18);
+- aguinaldo de 15 días (Código de Trabajo, Art. 198) y depreciación de las adecuaciones del local;
+- IVA por categoría sin diferencias de redondeo.
 
 ## Scripts de base de datos
 
