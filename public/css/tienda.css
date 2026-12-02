@@ -561,3 +561,11 @@ dialog.acceso::backdrop { background: rgba(10, 12, 16, .55); }
 @media (max-width: 760px) { .usuario { width: 36px; height: 36px; } }
 
 .campos-c, .campos-c .campo { align-items: start; align-content: start; }
+
+/* mostrar u ocultar contraseña */
+.clave-caja { position: relative; }
+.clave-caja input { padding-right: 48px; }
+.ver-clave { position: absolute; right: 6px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border: 0; border-radius: 10px; background: none; color: var(--muted); display: grid; place-items: center; cursor: pointer; }
+.ver-clave:hover { background: var(--btn-soft); color: var(--fg); }
+.ver-clave svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+input[type="password"]::-ms-reveal, input[type="password"]::-ms-clear { display: none; }

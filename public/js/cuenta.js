@@ -98,7 +98,21 @@
       d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-cerrar-acceso]')) d.close(); }); }
     return d;
   }
-  function campo(id, label, tipo, extra) { return '<div class="campo"><label for="' + id + '">' + label + '</label><input id="' + id + '" type="' + tipo + '" ' + (extra || '') + '></div>'; }
+  var OJO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.6-6.5 10-6.5S22 12 22 12s-3.6 6.5-10 6.5S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+  var OJO_NO = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3l18 18"/><path d="M10.6 5.6A10.6 10.6 0 0 1 12 5.5c6.4 0 10 6.5 10 6.5a17.6 17.6 0 0 1-3.2 4"/><path d="M6.6 6.6C3.7 8.4 2 12 2 12s3.6 6.5 10 6.5c1.9 0 3.5-.5 4.9-1.3"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/></svg>';
+  function campo(id, label, tipo, extra) {
+    if (tipo === 'password') return '<div class="campo"><label for="' + id + '">' + label + '</label><div class="clave-caja"><input id="' + id + '" type="password" ' + (extra || '') + '><button type="button" class="ver-clave" data-ver-clave="' + id + '" aria-label="Mostrar contraseña" aria-pressed="false">' + OJO + '</button></div></div>';
+    return '<div class="campo"><label for="' + id + '">' + label + '</label><input id="' + id + '" type="' + tipo + '" ' + (extra || '') + '></div>';
+  }
+  /* Mostrar u ocultar la contraseña: funciona siempre, no solo la primera vez (como el ojito del navegador). */
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-ver-clave]'); if (!b) return;
+    var i = document.getElementById(b.dataset.verClave); if (!i) return;
+    var ver = i.type === 'password';
+    i.type = ver ? 'text' : 'password';
+    b.setAttribute('aria-pressed', String(ver)); b.setAttribute('aria-label', ver ? 'Ocultar contraseña' : 'Mostrar contraseña'); b.innerHTML = ver ? OJO_NO : OJO;
+    i.focus(); try { var n = i.value.length; i.setSelectionRange(n, n); } catch (x) {}
+  });
   function abrirAcceso(modo, nota) {
     var d = dlg(), html;
     var cab = function (t, s) { return '<div class="acc-cab"><div><h2 id="acc-t">' + t + '</h2>' + (s ? '<p>' + s + '</p>' : '') + '</div><button class="x" type="button" data-cerrar-acceso aria-label="Cerrar">×</button></div>' + (nota ? '<p class="acc-nota">' + esc(nota) + '</p>' : ''); };
