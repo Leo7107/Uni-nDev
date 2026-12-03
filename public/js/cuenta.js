@@ -408,6 +408,9 @@
 
   window.UDCuenta = { pintar: pintar, prellenar: prellenar, trasPagar: trasPagar, trasCompra: trasCompra, cabecera: cabecera, alternarDeseo: alternarDeseo, marcarDeseos: marcarDeseos, abrirAcceso: abrirAcceso, sesion: function () { return ses; } };
   function iniciar() {
+    /* Si Supabase manda el enlace de recuperación a la portada (Site URL) en vez de /cuenta, se lleva a /cuenta. */
+    var h = location.hash || '';
+    if (location.pathname !== '/cuenta' && /access_token=/.test(h) && /type=recovery/.test(h)) { location.replace('/cuenta' + h); return; }
     pintarBoton();
     var alPanel = /[?&]entrar=admin/.test(location.search);
     cargarYo().then(function () {
