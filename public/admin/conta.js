@@ -73,7 +73,9 @@ document.addEventListener('udadmin', function () {
 
   /* ---------- libro diario ---------- */
   function filasPartida(p, borrable) {
-    var h = '<tr class="p-cab"><td>' + fch(p.fecha) + '</td><td colspan="2"><b>Partida n.º ' + esc(p.numero) + '</b></td><td colspan="4"><span class="origen o-' + p.origen + '">' + (ORIGEN[p.origen] || p.origen) + '</span>' +
+    /* Encabezado repetido en cada partida para que se lea sola, aunque la tabla sea larga. */
+    var h = '<tr class="p-tit" aria-hidden="true"><td>Fecha</td><td>Partida</td><td>Código</td><td>Cuenta / detalle</td><td class="r">Parcial</td><td class="r">Debe</td><td class="r">Haber</td></tr>';
+    h += '<tr class="p-cab"><td>' + fch(p.fecha) + '</td><td colspan="2"><b>Partida n.º ' + esc(p.numero) + '</b></td><td colspan="4"><span class="origen o-' + p.origen + '">' + (ORIGEN[p.origen] || p.origen) + '</span>' +
       (borrable ? '<button class="btn sec chico borrar-p" type="button" data-borrar="' + p.id + '">Borrar</button>' : '') + '</td></tr>';
     var grupos = [];
     p.lineas.forEach(function (l) {

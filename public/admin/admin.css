@@ -177,7 +177,9 @@ tfoot td { font-weight: 700; background: var(--sunk); border-bottom: 0; }
 .aviso-conta { background: var(--aviso-soft); color: #6b4a00; border-radius: 12px; padding: 10px 14px; font-size: 14px; margin-bottom: 14px; }
 table.diario td { padding-top: 6px; padding-bottom: 6px; }
 table.diario .p-sec td, table .p-sec td { background: var(--sunk); font-size: 12px; font-weight: 700; letter-spacing: .06em; color: var(--muted); }
-table.diario .p-cab td { border-top: 2px solid var(--line); padding-top: 12px; }
+table.diario .p-tit td { border-top: 2px solid var(--line); background: var(--sunk); padding-top: 7px; padding-bottom: 7px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+table.diario tbody tr.p-tit:first-child td { border-top: 0; }
+table.diario .p-cab td { padding-top: 10px; }
 table.diario .p-sub td { color: var(--muted); font-size: 13px; border-bottom: 0; }
 table.diario .p-sub td:nth-child(4) { padding-left: 30px; }
 table.diario td.abono { padding-left: 34px; }
@@ -248,3 +250,5 @@ ul.check a { font-size: 13px; }
 .pasos-envio button[aria-pressed="true"] { border-color: var(--brand); background: var(--brand-soft); color: var(--brand); }
 .pasos-envio button:disabled { cursor: progress; opacity: .7; }
 @media (max-width: 560px) { .pasos-envio { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* El encabezado general del libro diario queda solo para lectores de pantalla: cada partida trae el suyo. */
+table.diario thead th { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
